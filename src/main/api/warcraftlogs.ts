@@ -1,0 +1,451 @@
+import type {
+  CharacterKey,
+  WclCharacterMeta,
+  WclKeyRun,
+  WclMetric,
+  WclRankTimelinePoint,
+  WclRecentReport,
+  WclZone,
+  WclZoneRankings
+} from '@shared/types'
+import { getStore } from '../cache/db'
+import { AppError } from './errors'
+import { fetchJson, OAuthToken } from './http'
+
+const TOKEN_URL = 'https://www.warcraftlogs.com/oauth/token'
+const API_URL = 'https://www.warcraftlogs.com/api/v2/client'
+
+let token: OAuthToken | null = null
+
+function getToken(): OAuthToken {
+  if (!token) {
+    const id = process.env.WCL_CLIENT_ID
+    const secret = process.env.WCL_CLIENT_SECRET
+    if (!id || !secret)
+      throw new AppError('AUTH_FAILED', 'wcl', 'Warcraft Logs API credentials missing from .env')
+    token = new OAuthToken(TOKEN_URL, id, secret, 'wcl')
+  }
+  return token
+}
+
+interface GqlResponse<T> {
+  data?: T
+  errors?: { message: string }[]
+}
+
+async function gql<T>(query: string, variables: Record<string, unknown>, context: string): Promise<T> {
+  const t = await getToken().get()
+  const res = await fetchJson<GqlResponse<T>>(API_URL, 'wcl', context, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${t}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ query, variables })
+  })
+  if (res.errors?.length) {
+    throw new AppError('BAD_REQUEST', 'wcl', `Warcraft Logs: ${res.errors[0].message}`)
+  }
+  if (!res.data) throw new AppError('UNKNOWN', 'wcl', `Warcraft Logs returned no data (${context}).`)
+  return res.data
+}
+
+// WCL uses its own region/server naming: serverSlug matches Blizzard realm slug.
+const charArgs = (key: CharacterKey): Record<string, unknown> => ({
+  name: key.name,
+  serverSlug: key.realm,
+  serverRegion: key.region
+})
+
+// ---------- zones ----------
+
+interface ZonesData {
+  worldData: {
+    zones: {
+      id: number
+      name: string
+      frozen: boolean
+      expansion: { id: number; name: string }
+    }[]
+  }
+}
+
+export async function getZones(): Promise<WclZone[]> {
+  return getStore().cached('wcl:zones', 86_400, async () => {
+    const data = await gql<ZonesData>(
+      `query { worldData { zones { id name frozen expansion { id name } } } }`,
+      {},
+      'Zone list'
+    )
+    return data.worldData.zones.map((z) => ({
+      id: z.id,
+      name: z.name,
+      frozen: z.frozen,
+      expansionName: z.expansion.name,
+      isMythicPlus: /mythic\+/i.test(z.name)
+    }))
+  })
+}
+
+/** Latest (highest-id, unfrozen preferred) Mythic+ season zone and raid zone. */
+export async function getCurrentZones(): Promise<{ mplus: WclZone | null; raid: WclZone | null }> {
+  const zones = await getZones()
+  const pick = (list: WclZone[]): WclZone | null => {
+    const active = list.filter((z) => !z.frozen)
+    const pool = active.length ? active : list
+    return pool.reduce<WclZone | null>((best, z) => (!best || z.id > best.id ? z : best), null)
+  }
+  return {
+    mplus: pick(zones.filter((z) => z.isMythicPlus)),
+    raid: pick(zones.filter((z) => !z.isMythicPlus))
+  }
+}
+
+// ---------- character rankings ----------
+
+interface ZoneRankingsRaw {
+  bestPerformanceAverage: number | null
+  medianPerformanceAverage: number | null
+  difficulty: number | null
+  metric: string
+  zone: number
+  rankings?: {
+    encounter: { id: number; name: string }
+    rankPercent: number | null
+    medianPercent: number | null
+    totalKills: number
+    bestAmount: number
+    bestSpec?: string
+  }[]
+}
+
+interface CharacterRankingsData {
+  characterData: {
+    character: {
+      id: number
+      hidden: boolean
+      zoneRankings: ZoneRankingsRaw
+    } | null
+  }
+}
+
+export async function getZoneRankings(
+  key: CharacterKey,
+  zoneId: number,
+  zoneName: string,
+  metric: WclMetric
+): Promise<WclZoneRankings> {
+  return getStore().cached(
+    `wcl:zoneRankings:${key.region}/${key.realm}/${key.name}:${zoneId}:${metric}`,
+    1800,
+    async () => {
+      const data = await gql<CharacterRankingsData>(
+        `query ($name: String!, $serverSlug: String!, $serverRegion: String!, $zoneID: Int!, $metric: CharacterPageRankingMetricType!) {
+          characterData {
+            character(name: $name, serverSlug: $serverSlug, serverRegion: $serverRegion) {
+              id
+              hidden
+              zoneRankings(zoneID: $zoneID, metric: $metric)
+            }
+          }
+        }`,
+        { ...charArgs(key), zoneID: zoneId, metric },
+        `Warcraft Logs rankings for "${key.name}"`
+      )
+      const char = data.characterData.character
+      if (!char)
+        throw new AppError(
+          'NO_LOGS',
+          'wcl',
+          `No Warcraft Logs profile found for "${key.name}" on ${key.realm}.`
+        )
+      const zr = char.zoneRankings
+      return {
+        characterId: char.id,
+        zoneId,
+        zoneName,
+        metric,
+        bestPerformanceAverage: zr?.bestPerformanceAverage ?? null,
+        medianPerformanceAverage: zr?.medianPerformanceAverage ?? null,
+        difficulty: zr?.difficulty ?? null,
+        encounters: (zr?.rankings ?? [])
+          .filter((r) => r.totalKills > 0)
+          .map((r) => ({
+            encounterId: r.encounter.id,
+            encounterName: r.encounter.name,
+            bestPercent: r.rankPercent ?? 0,
+            medianPercent: r.medianPercent ?? 0,
+            totalKills: r.totalKills,
+            bestAmount: r.bestAmount,
+            bestSpec: r.bestSpec ?? null
+          }))
+      }
+    }
+  )
+}
+
+// ---------- parse timeline (per-encounter ranks across time) ----------
+
+interface ZoneEncountersData {
+  worldData: { zone: { encounters: { id: number; name: string }[] } | null }
+}
+
+async function getZoneEncounters(zoneId: number): Promise<{ id: number; name: string }[]> {
+  return getStore().cached(`wcl:zoneEncounters:${zoneId}`, 86_400, async () => {
+    const data = await gql<ZoneEncountersData>(
+      `query ($id: Int!) { worldData { zone(id: $id) { encounters { id name } } } }`,
+      { id: zoneId },
+      'Zone encounters'
+    )
+    return data.worldData.zone?.encounters ?? []
+  })
+}
+
+interface EncounterRanksRaw {
+  ranks?: {
+    startTime: number
+    rankPercent: number | null
+    amount: number
+    spec?: string
+    /** keystone level for M+ parses */
+    bracketData?: number | null
+  }[]
+}
+
+/**
+ * All individual logged parses for every encounter in a zone, merged into a
+ * single time-ordered list. Sent as ONE aliased GraphQL query to stay well
+ * inside WCL rate limits.
+ */
+export async function getParseTimeline(
+  key: CharacterKey,
+  zoneId: number,
+  metric: WclMetric
+): Promise<WclRankTimelinePoint[]> {
+  return getStore().cached(
+    // "timeline2": v2 payload carries keystoneLevel
+    `wcl:timeline2:${key.region}/${key.realm}/${key.name}:${zoneId}:${metric}`,
+    1800,
+    async () => {
+      const encounters = await getZoneEncounters(zoneId)
+      if (!encounters.length) return []
+      const fields = encounters
+        .map((e, i) => `e${i}: encounterRankings(encounterID: ${e.id}, metric: $metric)`)
+        .join('\n')
+      const data = await gql<{
+        characterData: { character: Record<string, EncounterRanksRaw> | null }
+      }>(
+        `query ($name: String!, $serverSlug: String!, $serverRegion: String!, $metric: CharacterRankingMetricType!) {
+          characterData {
+            character(name: $name, serverSlug: $serverSlug, serverRegion: $serverRegion) {
+              ${fields}
+            }
+          }
+        }`,
+        { ...charArgs(key), metric },
+        `Parse history for "${key.name}"`
+      )
+      const char = data.characterData.character
+      if (!char) return []
+      const points: WclRankTimelinePoint[] = []
+      encounters.forEach((enc, i) => {
+        const ranks = char[`e${i}`]?.ranks ?? []
+        for (const r of ranks) {
+          if (r.rankPercent == null) continue
+          points.push({
+            startTime: r.startTime,
+            rankPercent: r.rankPercent,
+            amount: r.amount,
+            spec: r.spec ?? null,
+            encounterId: enc.id,
+            encounterName: enc.name,
+            keystoneLevel: r.bracketData ?? null
+          })
+        }
+      })
+      points.sort((a, b) => a.startTime - b.startTime)
+      return points
+    }
+  )
+}
+
+// ---------- recent reports ----------
+
+interface RecentReportsData {
+  characterData: {
+    character: {
+      id: number
+      hidden: boolean
+      recentReports: {
+        data: {
+          code: string
+          title: string
+          startTime: number
+          endTime: number
+          zone: { name: string } | null
+        }[]
+      } | null
+    } | null
+  }
+}
+
+// ---------- key runs (abandoned-run detection) ----------
+
+const REPORTS_TO_SCAN = 12
+
+interface KeyRunReportsData {
+  characterData: {
+    character: {
+      recentReports: {
+        data: { code: string; startTime: number; zone: { name: string } | null }[]
+      } | null
+    } | null
+  }
+}
+
+interface ReportFightsRaw {
+  masterData: { actors: { id: number; name: string; server: string | null }[] } | null
+  fights: {
+    encounterID: number
+    name: string
+    kill: boolean | null
+    keystoneLevel: number | null
+    keystoneBonus: number | null
+    startTime: number
+    friendlyPlayers: number[] | null
+  }[]
+}
+
+const normSlug = (s: string): string => s.toLowerCase().replace(/[^a-z0-9]/g, '')
+
+/**
+ * Reconstruct the character's recent keystone runs from WCL report fights.
+ * Within a report, fights sharing (dungeon encounter, key level) belong to one
+ * key; a key with no kill fight was abandoned midway (or the log was cut — we
+ * can't tell those apart, hence "logged runs" labeling everywhere). Only
+ * fights the character actually played in count.
+ */
+export async function getKeyRuns(key: CharacterKey): Promise<WclKeyRun[]> {
+  return getStore().cached(
+    `wcl:keyRuns:${key.region}/${key.realm}/${key.name}`,
+    1800,
+    async () => {
+      const rr = await gql<KeyRunReportsData>(
+        `query ($name: String!, $serverSlug: String!, $serverRegion: String!) {
+          characterData {
+            character(name: $name, serverSlug: $serverSlug, serverRegion: $serverRegion) {
+              recentReports(limit: 30) { data { code startTime zone { name } } }
+            }
+          }
+        }`,
+        charArgs(key),
+        `Recent reports for "${key.name}"`
+      )
+      const reports = (rr.characterData.character?.recentReports?.data ?? [])
+        .filter((r) => /mythic\+/i.test(r.zone?.name ?? ''))
+        .slice(0, REPORTS_TO_SCAN)
+      if (!reports.length) return []
+
+      const fields = reports
+        .map(
+          (r, i) => `r${i}: report(code: "${r.code.replace(/[^a-zA-Z0-9]/g, '')}") {
+            masterData { actors(type: "Player") { id name server } }
+            fights { encounterID name kill keystoneLevel keystoneBonus startTime friendlyPlayers }
+          }`
+        )
+        .join('\n')
+      const data = await gql<{ reportData: Record<string, ReportFightsRaw | null> }>(
+        `query { reportData { ${fields} } }`,
+        {},
+        `Key runs for "${key.name}"`
+      )
+
+      const runs: WclKeyRun[] = []
+      reports.forEach((rep, i) => {
+        const report = data.reportData[`r${i}`]
+        if (!report) return
+        const actorIds = new Set(
+          (report.masterData?.actors ?? [])
+            .filter(
+              (a) =>
+                a.name.toLowerCase() === key.name.toLowerCase() &&
+                (a.server == null || normSlug(a.server) === normSlug(key.realm))
+            )
+            .map((a) => a.id)
+        )
+        if (!actorIds.size) return
+        const groups = new Map<
+          string,
+          { dungeon: string; encounterId: number; level: number; completed: boolean; timed: boolean; firstStart: number }
+        >()
+        for (const f of report.fights) {
+          if (f.keystoneLevel == null) continue
+          if (!f.friendlyPlayers?.some((p) => actorIds.has(p))) continue
+          const gk = `${f.encounterID}|${f.keystoneLevel}`
+          const g = groups.get(gk) ?? {
+            dungeon: f.name,
+            encounterId: f.encounterID,
+            level: f.keystoneLevel,
+            completed: false,
+            timed: false,
+            firstStart: f.startTime
+          }
+          g.firstStart = Math.min(g.firstStart, f.startTime)
+          if (f.kill) {
+            g.completed = true
+            g.timed = g.timed || (f.keystoneBonus ?? 0) > 0
+          }
+          groups.set(gk, g)
+        }
+        for (const g of groups.values()) {
+          runs.push({
+            reportCode: rep.code,
+            dungeon: g.dungeon,
+            encounterId: g.encounterId,
+            keystoneLevel: g.level,
+            completed: g.completed,
+            timed: g.completed ? g.timed : null,
+            startTime: rep.startTime + g.firstStart
+          })
+        }
+      })
+      runs.sort((a, b) => b.startTime - a.startTime)
+      return runs
+    }
+  )
+}
+
+export async function getRecentReports(
+  key: CharacterKey
+): Promise<{ meta: WclCharacterMeta; reports: WclRecentReport[] }> {
+  return getStore().cached(
+    `wcl:recentReports:${key.region}/${key.realm}/${key.name}`,
+    900,
+    async () => {
+      const data = await gql<RecentReportsData>(
+        `query ($name: String!, $serverSlug: String!, $serverRegion: String!) {
+          characterData {
+            character(name: $name, serverSlug: $serverSlug, serverRegion: $serverRegion) {
+              id
+              hidden
+              recentReports(limit: 15) {
+                data { code title startTime endTime zone { name } }
+              }
+            }
+          }
+        }`,
+        charArgs(key),
+        `Recent reports for "${key.name}"`
+      )
+      const char = data.characterData.character
+      if (!char) return { meta: { characterId: null, hidden: false }, reports: [] }
+      return {
+        meta: { characterId: char.id, hidden: char.hidden },
+        reports: (char.recentReports?.data ?? []).map((r) => ({
+          code: r.code,
+          title: r.title,
+          startTime: r.startTime,
+          endTime: r.endTime,
+          zoneName: r.zone?.name ?? null
+        }))
+      }
+    }
+  )
+}

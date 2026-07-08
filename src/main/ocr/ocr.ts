@@ -1,0 +1,116 @@
+import { createHash } from 'crypto'
+import { createWorker, PSM, type Block } from 'tesseract.js'
+import type { OcrCandidate, OcrWord } from '@shared/ocr'
+import { extractCandidates, findNameColumn } from '@shared/ocr'
+import { getStore } from '../cache/db'
+
+let workerPromise: ReturnType<typeof createWorker> | null = null
+let cacheDir = '.'
+
+/** Where the language files (~25MB for eng+rus) are cached (set to Electron userData at boot). */
+export function setOcrCacheDir(dir: string): void {
+  cacheDir = dir
+}
+
+async function getWorker() {
+  if (!workerPromise) {
+    // rus alongside eng so Cyrillic applicant names survive OCR
+    workerPromise = createWorker(['eng', 'rus'], 1, {
+      cacheMethod: 'readWrite',
+      cachePath: cacheDir
+    })
+  }
+  return workerPromise
+}
+
+export interface OcrResult {
+  candidates: OcrCandidate[]
+  rawText: string
+}
+
+/** Column-crop enlargement factor — small UI text reads far better upscaled. */
+const UPSCALE = 4
+
+/**
+ * Crop + upscale the name column. Uses Electron's nativeImage (skia) — in the
+ * web-server build Electron is absent and this returns null, degrading to
+ * full-page extraction rather than failing.
+ */
+async function cropColumn(
+  buffer: Buffer,
+  column: { left: number; top: number; width: number; height: number }
+): Promise<Buffer | null> {
+  try {
+    const { nativeImage } = await import('electron')
+    const img = nativeImage.createFromBuffer(buffer)
+    const { width: imgW, height: imgH } = img.getSize()
+    const x = Math.max(0, column.left)
+    const y = Math.max(0, column.top)
+    const w = Math.min(column.width, imgW - x)
+    const h = Math.min(column.height, imgH - y)
+    if (w < 20 || h < 10) return null
+    return img
+      .crop({ x, y, width: w, height: h })
+      .resize({ width: w * UPSCALE, quality: 'best' })
+      .toPNG()
+  } catch {
+    return null
+  }
+}
+
+/** Image width via nativeImage when available (used to drop edge-clipped words). */
+async function imageWidth(buffer: Buffer): Promise<number | undefined> {
+  try {
+    const { nativeImage } = await import('electron')
+    return nativeImage.createFromBuffer(buffer).getSize().width
+  } catch {
+    return undefined
+  }
+}
+
+const flattenWords = (blocks: Block[] | null): OcrWord[] =>
+  (blocks ?? []).flatMap((b) =>
+    b.paragraphs.flatMap((p) =>
+      p.lines.flatMap((l) => l.words.map((w) => ({ text: w.text, ...w.bbox })))
+    )
+  )
+
+/**
+ * OCR a Group Finder screenshot (base64 data URL) and extract applicant name
+ * candidates. Two passes: a full-page pass locates the applicant-name column
+ * via word boxes, then that column alone is cropped, upscaled and re-read in
+ * single-block mode. Falls back to
+ * the full-page text when no column is found. Cached by image hash so
+ * re-imports are instant.
+ */
+export async function parseScreenshot(dataUrl: string): Promise<OcrResult> {
+  const base64 = dataUrl.replace(/^data:image\/\w+;base64,/, '')
+  const buffer = Buffer.from(base64, 'base64')
+  const hash = createHash('sha256').update(buffer).digest('hex').slice(0, 24)
+  // v3 pipeline (header-anchored column crop, upscale, rus); key by scale so tuning invalidates
+  return getStore().cached(`ocr3:s${UPSCALE}:${hash}`, 30 * 86_400, async () => {
+    const worker = await getWorker()
+    const full = await worker.recognize(buffer, {}, { blocks: true, text: true })
+    const fallback = (): OcrResult => ({
+      candidates: extractCandidates(full.data.text),
+      rawText: full.data.text
+    })
+
+    const column = findNameColumn(flattenWords(full.data.blocks), await imageWidth(buffer))
+    if (!column) return fallback()
+    const crop = await cropColumn(buffer, column)
+    if (!crop) return fallback()
+
+    await worker.setParameters({ tessedit_pageseg_mode: PSM.SINGLE_BLOCK })
+    try {
+      const colRes = await worker.recognize(crop, {}, { blocks: false, text: true })
+      const candidates = extractCandidates(colRes.data.text)
+      // a bad crop (e.g. icons sliced through) can read worse than the full page
+      return candidates.length > 0
+        ? { candidates, rawText: colRes.data.text }
+        : fallback()
+    } finally {
+      await worker.setParameters({ tessedit_pageseg_mode: PSM.AUTO })
+    }
+  })
+}

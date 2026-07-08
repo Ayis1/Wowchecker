@@ -1,0 +1,298 @@
+export type Region = 'eu' | 'us' | 'kr' | 'tw'
+
+export type Role = 'tank' | 'healer' | 'dps'
+
+export interface CharacterKey {
+  region: Region
+  realm: string // slug, e.g. "tarren-mill"
+  name: string // lowercase character name
+}
+
+export interface RealmInfo {
+  slug: string
+  name: string
+}
+
+/** Cross-realm character typeahead result (raider.io search). */
+export interface CharSearchResult {
+  name: string
+  realmName: string
+  realmSlug: string
+  region: string
+  className: string | null
+  faction: string | null
+}
+
+/** Blizzard character profile summary, trimmed to what the app uses. */
+export interface CharacterSummary {
+  key: CharacterKey
+  name: string
+  realmName: string
+  level: number
+  faction: 'Alliance' | 'Horde' | 'Neutral'
+  className: string
+  classId: number
+  activeSpec: string | null
+  role: Role | null
+  guild: string | null
+  averageItemLevel: number
+  equippedItemLevel: number
+  achievementPoints: number
+  lastLoginTimestamp: number | null
+  avatarUrl: string | null
+  mainRawUrl: string | null
+}
+
+export interface MythicRating {
+  rating: number
+  color: { r: number; g: number; b: number } | null
+}
+
+/** Blizzard mythic keystone profile. */
+export interface KeystoneProfile {
+  currentRating: MythicRating | null
+  seasonIds: number[]
+  currentSeasonId: number | null
+}
+
+export interface KeystoneRun {
+  dungeon: string
+  dungeonId: number | null
+  level: number
+  completedTimestamp: number
+  durationMs: number
+  isCompletedWithinTime: boolean
+  keystoneUpgrades: number | null
+  score: number | null
+  affixes: string[]
+}
+
+export interface KeystoneSeasonDetails {
+  seasonId: number
+  bestRuns: KeystoneRun[]
+  seasonRating: MythicRating | null
+}
+
+/** Raider.IO profile (trimmed). */
+export interface RioSeasonScore {
+  season: string
+  scores: { all: number; dps: number; healer: number; tank: number }
+  segments?: Record<string, { score: number; color: string }>
+}
+
+export interface RioRun {
+  dungeon: string
+  shortName: string
+  mythicLevel: number
+  completedAt: string // ISO
+  clearTimeMs: number
+  parTimeMs: number
+  numKeystoneUpgrades: number // 0 = depleted
+  score: number
+  url: string
+  affixes: string[]
+}
+
+export interface RioProfile {
+  name: string
+  realm: string
+  region: string
+  class: string
+  activeSpec: string | null
+  activeRole: string | null
+  faction: string
+  thumbnailUrl: string | null
+  profileUrl: string
+  guild: string | null
+  itemLevel: number | null
+  lastCrawledAt: string | null
+  scoresBySeason: RioSeasonScore[]
+  bestRuns: RioRun[]
+  alternateRuns: RioRun[]
+  recentRuns: RioRun[]
+  weeklyHighestRuns: RioRun[]
+  previousWeeklyHighestRuns: RioRun[]
+}
+
+/** Warcraft Logs. */
+export type WclMetric = 'dps' | 'hps' | 'playerscore'
+
+export interface WclEncounterRanking {
+  encounterId: number
+  encounterName: string
+  bestPercent: number
+  medianPercent: number
+  totalKills: number
+  bestAmount: number
+  bestSpec: string | null
+}
+
+export interface WclZoneRankings {
+  characterId: number
+  zoneId: number
+  zoneName: string
+  metric: WclMetric
+  bestPerformanceAverage: number | null
+  medianPerformanceAverage: number | null
+  difficulty: number | null
+  encounters: WclEncounterRanking[]
+}
+
+export interface WclRankTimelinePoint {
+  startTime: number // epoch ms of the fight
+  rankPercent: number
+  amount: number
+  spec: string | null
+  encounterId: number
+  encounterName: string
+  /** keystone level of the run (WCL bracketData); null for raid parses */
+  keystoneLevel: number | null
+}
+
+export interface WclRecentReport {
+  code: string
+  title: string
+  startTime: number
+  endTime: number
+  zoneName: string | null
+}
+
+export interface WclCharacterMeta {
+  characterId: number | null
+  hidden: boolean
+}
+
+export interface WclZone {
+  id: number
+  name: string
+  frozen: boolean
+  expansionName: string
+  isMythicPlus: boolean
+}
+
+/**
+ * One keystone run reconstructed from a WCL report: fights sharing a dungeon
+ * and key level within a report, with the character present.
+ */
+export interface WclKeyRun {
+  reportCode: string
+  dungeon: string
+  encounterId: number
+  keystoneLevel: number
+  /** a kill fight exists for this key with the character present */
+  completed: boolean
+  /** timed (keystone upgrade) — null when not completed */
+  timed: boolean | null
+  /** epoch ms of the first fight of the run */
+  startTime: number
+}
+
+/** Abandoned-run stats over WCL-logged keys ONLY — never the full history. */
+export interface AbandonStats {
+  totalRuns: number
+  completed: number
+  abandoned: number
+  abandonRate: number // 0..1
+  byLevel: { level: number; total: number; abandoned: number }[] // desc by level
+  lastAbandonedAt: number | null // epoch ms
+}
+
+/** Reliability stats computed over runs visible to us (NOT exhaustive history). */
+export interface ReliabilityStats {
+  sampleSize: number
+  timed: number
+  untimed: number
+  completionRate: number // 0..1 over sample
+  averageKeyLevel: number
+  highestTimedLevel: number
+  runsLast7Days: number
+  runsLast14Days: number
+  lastRunAt: string | null
+}
+
+/** Ranking engine. */
+export interface RankingWeights {
+  mythicPlusScore: number
+  highestTimedKey: number
+  recentActivity: number
+  abandonRate: number
+  averageKeyLevel: number
+  wclMedianParse: number
+  parseConsistency: number
+  improvementTrend: number
+}
+
+export const DEFAULT_WEIGHTS: RankingWeights = {
+  mythicPlusScore: 25,
+  highestTimedKey: 15,
+  recentActivity: 15,
+  abandonRate: 15,
+  averageKeyLevel: 5,
+  wclMedianParse: 15,
+  parseConsistency: 5,
+  improvementTrend: 5
+}
+
+export interface RankingFactor {
+  key: keyof RankingWeights
+  label: string
+  /** normalized 0..100, null when data unavailable */
+  value: number | null
+  weight: number
+  /** weighted contribution to the final score */
+  contribution: number
+  explanation: string
+}
+
+export interface RankingResult {
+  score: number // 0..100
+  factors: RankingFactor[]
+  dataCoverage: number // 0..1 share of weight backed by real data
+}
+
+/** App-level persisted bits. */
+export interface RecentSearch extends CharacterKey {
+  displayName: string
+  realmName: string
+  className: string | null
+  searchedAt: number
+}
+
+export interface FavoritePlayer extends CharacterKey {
+  displayName: string
+  realmName: string
+  className: string | null
+  addedAt: number
+}
+
+/** Locally blacklisted player — rendered with a warning treatment everywhere. */
+export interface BlacklistedPlayer extends CharacterKey {
+  displayName: string
+  realmName: string
+  className: string | null
+  addedAt: number
+}
+
+/** IPC envelope: every main-process call resolves to this. */
+export type ApiErrorCode =
+  | 'NOT_FOUND'
+  | 'NO_LOGS'
+  | 'RATE_LIMITED'
+  | 'AUTH_FAILED'
+  | 'NETWORK'
+  | 'BAD_REQUEST'
+  | 'UNKNOWN'
+
+export interface ApiError {
+  code: ApiErrorCode
+  message: string
+  source: 'blizzard' | 'wcl' | 'raiderio' | 'app'
+}
+
+export type Result<T> = { ok: true; data: T } | { ok: false; error: ApiError }
+
+export interface OcrApplicant {
+  rawText: string
+  cleanedName: string
+  confidence: number
+}

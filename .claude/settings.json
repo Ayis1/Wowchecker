@@ -1,0 +1,17 @@
+{
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "shell": "bash",
+            "command": "if [ -n \"$(find src scripts tests package.json -newer CLAUDE.md -print -quit 2>/dev/null)\" ]; then echo '{\"decision\":\"block\",\"reason\":\"Project files were modified this session but CLAUDE.md was not updated afterwards. Before ending: append a one-line dated bullet to the Session log in CLAUDE.md (and tick any finished items in TASKS.md). Do this last - the check passes once CLAUDE.md is newer than the source tree.\"}'; else echo '{}'; fi",
+            "timeout": 15,
+            "statusMessage": "Checking session log is up to date"
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,368 @@
+import { useEffect, useMemo, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import type { CharacterKey } from '@shared/types'
+import { CLASS_COLORS, scoreColor } from '@shared/wow'
+import { api } from '../api'
+import { fmtPct, fmtRelative } from '../format'
+import { playerId, useBlacklist, useRealms, useRecentSearches, useRegion } from '../hooks/queries'
+import { useAnalysis } from '../hooks/useAnalysis'
+import { matchRealmSlug } from '../realmMatch'
+import { CharacterTypeahead } from './CharacterTypeahead'
+import { Card, EmptyState, ErrorBox, Skeleton } from './ui'
+
+const recTone = (v: number): string =>
+  v >= 75 ? '#34d399' : v >= 50 ? '#e8b64a' : v >= 25 ? '#fb923c' : '#f87171'
+
+function CompareColumn({
+  charKey,
+  rank,
+  onRemove,
+  onOpen
+}: {
+  charKey: CharacterKey
+  rank: number | null
+  onRemove: () => void
+  onOpen: () => void
+}): React.JSX.Element {
+  const { character, ranking, reliability, abandon, score, trend, wclMedian } = useAnalysis(charKey)
+  const { toggleBlacklisted, isListed } = useBlacklist()
+  const listed = isListed(charKey)
+
+  if (character.isLoading)
+    return (
+      <div className="w-64 shrink-0 space-y-2 rounded-lg border border-line bg-ink-850 p-4">
+        <Skeleton className="h-6 w-32" />
+        <Skeleton className="h-24" />
+      </div>
+    )
+  if (character.isError)
+    return (
+      <div className="w-64 shrink-0 rounded-lg border border-line bg-ink-850 p-4">
+        <div className="mb-2 flex justify-between text-[12px] text-zinc-400">
+          <span className="font-mono">{charKey.name}-{charKey.realm}</span>
+          <button onClick={onRemove} className="text-zinc-600 hover:text-red-400">✕</button>
+        </div>
+        <ErrorBox error={character.error} compact />
+      </div>
+    )
+
+  const c = character.data!
+  const classColor = CLASS_COLORS[c.className] ?? '#d4d4d8'
+
+  return (
+    <div
+      className={`w-64 shrink-0 rounded-lg border bg-ink-850 p-4 ${
+        listed
+          ? 'border-red-500/50 shadow-[0_0_24px_rgba(239,68,68,0.12)]'
+          : rank === 1
+            ? 'border-gold-400/50 shadow-[0_0_24px_rgba(232,182,74,0.12)]'
+            : 'border-line'
+      }`}
+    >
+      <div className="flex items-start justify-between">
+        <button onClick={onOpen} className="text-left">
+          <div className="font-display text-lg font-bold leading-tight hover:underline" style={{ color: classColor }}>
+            {c.name}
+          </div>
+          <div className="text-[11px] text-zinc-500">
+            {c.activeSpec} {c.className} · {c.realmName}
+          </div>
+        </button>
+        <div className="flex items-center gap-2">
+          {listed ? (
+            <span className="rounded border border-red-500/40 bg-red-500/10 px-1 py-px font-display text-[8.5px] font-bold tracking-[0.12em] text-red-400 uppercase">
+              Blacklisted
+            </span>
+          ) : (
+            rank === 1 && <span title="Top pick" className="text-gold-400">♛</span>
+          )}
+          <button
+            onClick={() =>
+              toggleBlacklisted({
+                ...charKey,
+                displayName: c.name,
+                realmName: c.realmName,
+                className: c.className,
+                addedAt: Date.now()
+              })
+            }
+            title={listed ? 'Remove from blacklist' : 'Blacklist this player'}
+            className={`text-[13px] leading-none ${listed ? 'text-red-400' : 'text-zinc-600 hover:text-red-400/70'}`}
+          >
+            ⛔
+          </button>
+          <button onClick={onRemove} className="text-zinc-600 hover:text-red-400">✕</button>
+        </div>
+      </div>
+
+      <div className="mt-3 flex items-baseline gap-2">
+        <span
+          className="font-display text-[40px] font-bold leading-none"
+          style={{ color: ranking ? recTone(ranking.score) : '#71717a' }}
+        >
+          {ranking?.score ?? '—'}
+        </span>
+        <span className="text-[10px] tracking-wide text-zinc-600 uppercase">recommendation</span>
+      </div>
+
+      <dl className="mt-3 space-y-1.5 text-[12px]">
+        <div className="flex justify-between">
+          <dt className="text-zinc-500">M+ score</dt>
+          <dd className="font-mono font-semibold" style={{ color: score != null ? scoreColor(score) : undefined }}>
+            {score != null ? Math.round(score) : '—'}
+          </dd>
+        </div>
+        <div className="flex justify-between">
+          <dt className="text-zinc-500">Highest timed</dt>
+          <dd className="font-mono text-zinc-300">
+            {reliability?.highestTimedLevel ? `+${reliability.highestTimedLevel}` : '—'}
+          </dd>
+        </div>
+        <div className="flex justify-between">
+          <dt className="text-zinc-500">Abandoned (logged)</dt>
+          <dd
+            className="font-mono"
+            style={{
+              color: abandon
+                ? abandon.abandonRate <= 0.1
+                  ? '#34d399'
+                  : abandon.abandonRate <= 0.25
+                    ? '#e8b64a'
+                    : '#f87171'
+                : undefined
+            }}
+          >
+            {abandon ? fmtPct(abandon.abandonRate) : '—'}
+          </dd>
+        </div>
+        <div className="flex justify-between">
+          <dt className="text-zinc-500">Keys last 14d</dt>
+          <dd className="font-mono text-zinc-300">{reliability?.runsLast14Days ?? '—'}</dd>
+        </div>
+        <div className="flex justify-between">
+          <dt className="text-zinc-500">Median parse</dt>
+          <dd className="font-mono text-zinc-300">{wclMedian != null ? Math.round(wclMedian) : '—'}</dd>
+        </div>
+        <div className="flex justify-between">
+          <dt className="text-zinc-500">Parse trend</dt>
+          <dd className={`font-mono ${trend && trend.delta >= 3 ? 'text-emerald-400' : trend && trend.delta <= -3 ? 'text-red-400' : 'text-zinc-300'}`}>
+            {trend ? `${trend.delta >= 0 ? '+' : ''}${trend.delta.toFixed(1)}` : '—'}
+          </dd>
+        </div>
+        <div className="flex justify-between">
+          <dt className="text-zinc-500">Last run</dt>
+          <dd className="text-zinc-400">{reliability ? fmtRelative(reliability.lastRunAt) : '—'}</dd>
+        </div>
+      </dl>
+
+      {ranking && (
+        <div className="mt-3 border-t border-line pt-2">
+          {ranking.factors
+            .filter((f) => f.value != null)
+            .sort((a, b) => b.contribution - a.contribution)
+            .slice(0, 3)
+            .map((f) => (
+              <div key={f.key} className="flex justify-between text-[10.5px] text-zinc-500">
+                <span>{f.label}</span>
+                <span className="font-mono">+{f.contribution.toFixed(1)}</span>
+              </div>
+            ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
+/**
+ * Imported applicant whose realm couldn't be determined. Shows exact-name
+ * matches from character search as one-click picks, plus a manual realm input —
+ * resolving swaps the placeholder for a real compare card.
+ */
+function PendingCard({
+  name,
+  onResolve,
+  onRemove
+}: {
+  name: string
+  onResolve: (key: CharacterKey) => void
+  onRemove: () => void
+}): React.JSX.Element {
+  const { region } = useRegion()
+  const { data: realms } = useRealms(region)
+  const [realmText, setRealmText] = useState('')
+
+  const search = useQuery({
+    queryKey: ['charSearch', name.toLowerCase(), region],
+    queryFn: () => api.searchCharacters(name, region),
+    staleTime: 3600 * 1000,
+    retry: false
+  })
+  const matches = (search.data ?? []).filter(
+    (r) => r.region === region && r.name.toLowerCase() === name.toLowerCase()
+  )
+
+  const submitRealm = (): void => {
+    const slug = matchRealmSlug(realms, realmText)
+    if (slug) onResolve({ region, realm: slug, name: name.toLowerCase() })
+  }
+
+  return (
+    <div className="w-64 shrink-0 rounded-lg border border-dashed border-amber-400/40 bg-ink-850 p-4">
+      <div className="flex items-start justify-between">
+        <div>
+          <div className="font-display text-lg font-bold leading-tight text-zinc-200">{name}</div>
+          <div className="text-[11px] text-amber-400">realm unresolved</div>
+        </div>
+        <button onClick={onRemove} className="text-zinc-600 hover:text-red-400">✕</button>
+      </div>
+
+      <div className="mt-3 space-y-2">
+        {search.isLoading ? (
+          <Skeleton className="h-4 w-40" />
+        ) : matches.length > 0 ? (
+          <>
+            <div className="text-[11px] text-zinc-500">
+              {matches.length === 1 ? 'Found on:' : `${matches.length} realms match — pick one:`}
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {matches.slice(0, 6).map((m) => (
+                <button
+                  key={m.realmSlug}
+                  onClick={() =>
+                    onResolve({ region, realm: m.realmSlug, name: m.name.toLowerCase() })
+                  }
+                  className="rounded border border-line-strong bg-white/[0.03] px-2 py-1 text-[11.5px] hover:border-gold-400/40"
+                  style={{ color: m.className ? CLASS_COLORS[m.className] : '#d4d4d8' }}
+                >
+                  {m.realmName}
+                </button>
+              ))}
+            </div>
+          </>
+        ) : (
+          <div className="text-[11px] text-zinc-500">
+            No exact match in {region.toUpperCase()} — type the realm:
+          </div>
+        )}
+        <div className="flex gap-1.5">
+          <input
+            value={realmText}
+            onChange={(e) => setRealmText(e.target.value)}
+            onKeyDown={(e) => e.key === 'Enter' && submitRealm()}
+            placeholder="Realm…"
+            spellCheck={false}
+            className="h-7 min-w-0 flex-1 rounded border border-line-strong bg-ink-800 px-2 text-[12px] outline-none focus:border-gold-400/60"
+          />
+          <button
+            onClick={submitRealm}
+            disabled={!matchRealmSlug(realms, realmText)}
+            className="h-7 rounded bg-gold-400 px-2.5 font-display text-[9.5px] font-bold tracking-[0.14em] text-ink-950 uppercase disabled:bg-ink-700 disabled:text-zinc-600"
+          >
+            Use
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+export function CompareView({
+  keys,
+  setKeys,
+  pending,
+  setPending,
+  onOpenProfile
+}: {
+  keys: CharacterKey[]
+  setKeys: (k: CharacterKey[]) => void
+  pending: string[]
+  setPending: (p: string[]) => void
+  onOpenProfile: (k: CharacterKey) => void
+}): React.JSX.Element {
+  const { recents } = useRecentSearches()
+  // ranking scores reported by columns — we sort by stored order but crown the best via score map
+  const [scores, setScores] = useState<Record<string, number>>({})
+
+  const add = (k: CharacterKey): void => {
+    if (keys.some((x) => playerId(x) === playerId(k)) || keys.length >= 6) return
+    setKeys([...keys, k])
+  }
+
+  const bestId = useMemo(() => {
+    let best: string | null = null
+    for (const [id, s] of Object.entries(scores)) if (best === null || s > scores[best]) best = id
+    return best
+  }, [scores])
+
+  return (
+    <div className="space-y-4 p-5">
+      <Card title="Add players to compare">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="w-72">
+            <CharacterTypeahead onSelect={add} placeholder="Search character…" inputClassName="h-8" />
+          </div>
+          <span className="mx-2 text-[11px] text-zinc-600">or from recents:</span>
+          {recents.slice(0, 6).map((r) => (
+            <button
+              key={playerId(r)}
+              onClick={() => add(r)}
+              className="rounded border border-line-strong bg-white/[0.03] px-2 py-1 text-[11.5px] text-zinc-300 hover:border-gold-400/40"
+            >
+              {r.displayName}
+            </button>
+          ))}
+        </div>
+      </Card>
+
+      {keys.length === 0 && pending.length === 0 ? (
+        <EmptyState
+          title="No players added yet"
+          hint="Add two or more applicants to rank them side by side with your configured weights."
+        />
+      ) : (
+        <div className="flex flex-wrap gap-3 pb-2">
+          {keys.map((k) => (
+            <ScoreReporter key={playerId(k)} charKey={k} onScore={(s) => setScores((prev) => (prev[playerId(k)] === s ? prev : { ...prev, [playerId(k)]: s }))}>
+              <CompareColumn
+                charKey={k}
+                rank={bestId === playerId(k) && keys.length > 1 ? 1 : null}
+                onRemove={() => setKeys(keys.filter((x) => playerId(x) !== playerId(k)))}
+                onOpen={() => onOpenProfile(k)}
+              />
+            </ScoreReporter>
+          ))}
+          {pending.map((name) => (
+            <PendingCard
+              key={name}
+              name={name}
+              onResolve={(k) => {
+                setPending(pending.filter((n) => n !== name))
+                if (!keys.some((x) => playerId(x) === playerId(k))) setKeys([...keys, k])
+              }}
+              onRemove={() => setPending(pending.filter((n) => n !== name))}
+            />
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
+/** Bridges a column's ranking score up to the parent for "top pick" marking. */
+function ScoreReporter({
+  charKey,
+  onScore,
+  children
+}: {
+  charKey: CharacterKey
+  onScore: (score: number) => void
+  children: React.ReactNode
+}): React.JSX.Element {
+  const { ranking } = useAnalysis(charKey)
+  const score = ranking && ranking.dataCoverage > 0 ? ranking.score : null
+  useEffect(() => {
+    if (score != null) onScore(score)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [score])
+  return <>{children}</>
+}

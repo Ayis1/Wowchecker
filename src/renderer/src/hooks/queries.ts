@@ -1,0 +1,170 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import type {
+  BlacklistedPlayer,
+  CharacterKey,
+  FavoritePlayer,
+  RankingWeights,
+  RecentSearch,
+  Region,
+  WclMetric
+} from '@shared/types'
+import { api } from '../api'
+
+export const playerId = (k: CharacterKey): string => `${k.region}/${k.realm}/${k.name}`
+
+export function useRegion() {
+  const qc = useQueryClient()
+  const query = useQuery({ queryKey: ['region'], queryFn: api.getRegion })
+  const set = useMutation({
+    mutationFn: api.setRegion,
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['region'] })
+  })
+  return { region: query.data ?? ('eu' as Region), setRegion: set.mutate }
+}
+
+export const useRealms = (region: Region) =>
+  useQuery({
+    queryKey: ['realms', region],
+    queryFn: () => api.getRealms(region),
+    staleTime: 24 * 3600 * 1000
+  })
+
+export const useCharacter = (key: CharacterKey | null) =>
+  useQuery({
+    queryKey: ['character', key && playerId(key)],
+    queryFn: () => api.getCharacter(key!),
+    enabled: !!key
+  })
+
+export const useKeystoneProfile = (key: CharacterKey | null) =>
+  useQuery({
+    queryKey: ['mplusProfile', key && playerId(key)],
+    queryFn: () => api.getKeystoneProfile(key!),
+    enabled: !!key
+  })
+
+export const useKeystoneSeason = (key: CharacterKey | null, seasonId: number | null | undefined) =>
+  useQuery({
+    queryKey: ['mplusSeason', key && playerId(key), seasonId],
+    queryFn: () => api.getKeystoneSeason(key!, seasonId!),
+    enabled: !!key && seasonId != null
+  })
+
+export const useRioProfile = (key: CharacterKey | null) =>
+  useQuery({
+    queryKey: ['rio', key && playerId(key)],
+    queryFn: () => api.getRioProfile(key!),
+    enabled: !!key
+  })
+
+export const useCurrentZones = () =>
+  useQuery({
+    queryKey: ['wclZones'],
+    queryFn: api.getCurrentZones,
+    staleTime: 24 * 3600 * 1000
+  })
+
+export const useZoneRankings = (
+  key: CharacterKey | null,
+  zoneId: number | undefined,
+  zoneName: string | undefined,
+  metric: WclMetric | null
+) =>
+  useQuery({
+    queryKey: ['wclRankings', key && playerId(key), zoneId, metric],
+    queryFn: () => api.getZoneRankings(key!, zoneId!, zoneName ?? '', metric!),
+    enabled: !!key && zoneId != null && !!metric,
+    retry: false
+  })
+
+export const useParseTimeline = (
+  key: CharacterKey | null,
+  zoneId: number | undefined,
+  metric: WclMetric | null
+) =>
+  useQuery({
+    queryKey: ['wclTimeline', key && playerId(key), zoneId, metric],
+    queryFn: () => api.getParseTimeline(key!, zoneId!, metric!),
+    enabled: !!key && zoneId != null && !!metric,
+    retry: false
+  })
+
+export const useKeyRuns = (key: CharacterKey | null) =>
+  useQuery({
+    queryKey: ['wclKeyRuns', key && playerId(key)],
+    queryFn: () => api.getKeyRuns(key!),
+    enabled: !!key,
+    retry: false
+  })
+
+export const useRecentReports = (key: CharacterKey | null) =>
+  useQuery({
+    queryKey: ['wclReports', key && playerId(key)],
+    queryFn: () => api.getRecentReports(key!),
+    enabled: !!key,
+    retry: false
+  })
+
+export function useRecentSearches() {
+  const qc = useQueryClient()
+  const query = useQuery({ queryKey: ['recentSearches'], queryFn: api.getRecentSearches })
+  const add = useMutation({
+    mutationFn: (entry: RecentSearch) => api.addRecentSearch(entry),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['recentSearches'] })
+  })
+  return { recents: query.data ?? [], addRecent: add.mutate }
+}
+
+export function useFavorites() {
+  const qc = useQueryClient()
+  const query = useQuery({ queryKey: ['favorites'], queryFn: api.getFavorites })
+  const toggle = useMutation({
+    mutationFn: (entry: FavoritePlayer) => api.toggleFavorite(entry),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['favorites'] })
+  })
+  return { favorites: query.data ?? [], toggleFavorite: toggle.mutate }
+}
+
+/**
+ * Local blacklist. `isListed` accepts anything key-shaped (search results use
+ * realmSlug — normalize before calling).
+ */
+export function useBlacklist() {
+  const qc = useQueryClient()
+  const query = useQuery({ queryKey: ['blacklist'], queryFn: api.getBlacklist })
+  const toggle = useMutation({
+    mutationFn: (entry: BlacklistedPlayer) => api.toggleBlacklisted(entry),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['blacklist'] })
+  })
+  const ids = new Set((query.data ?? []).map(playerId))
+  return {
+    blacklist: query.data ?? [],
+    toggleBlacklisted: toggle.mutate,
+    isListed: (k: CharacterKey) => ids.has(playerId(k))
+  }
+}
+
+export function useNote(id: string | null) {
+  const qc = useQueryClient()
+  const query = useQuery({
+    queryKey: ['note', id],
+    queryFn: () => api.getNote(id!),
+    enabled: !!id
+  })
+  const save = useMutation({
+    mutationFn: ({ playerId: pid, text }: { playerId: string; text: string }) =>
+      api.setNote(pid, text),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['note', id] })
+  })
+  return { note: query.data ?? '', saveNote: save.mutate, saving: save.isPending }
+}
+
+export function useWeights() {
+  const qc = useQueryClient()
+  const query = useQuery({ queryKey: ['weights'], queryFn: api.getWeights })
+  const save = useMutation({
+    mutationFn: (w: RankingWeights) => api.setWeights(w),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['weights'] })
+  })
+  return { weights: query.data ?? null, saveWeights: save.mutate }
+}

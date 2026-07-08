@@ -1,0 +1,41 @@
+{
+  "name": "wowchecker",
+  "version": "0.1.0",
+  "description": "OP.GG-style Mythic+ player analyzer for World of Warcraft",
+  "main": "./out/main/index.js",
+  "author": "Johannes Pedersen",
+  "private": true,
+  "scripts": {
+    "dev": "electron-vite dev --watch",
+    "build": "electron-vite build",
+    "preview": "electron-vite preview",
+    "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
+    "test": "vitest run",
+    "smoke": "tsx --tsconfig tsconfig.node.json scripts/smoke.ts",
+    "web": "electron-vite build && npm run web:serve",
+    "web:serve": "tsx --tsconfig tsconfig.node.json src/server/index.ts"
+  },
+  "dependencies": {
+    "@fontsource/lexend": "^5.2.11",
+    "@tanstack/react-query": "^5.101.2",
+    "dotenv": "^17.4.2",
+    "react": "^19.2.7",
+    "react-dom": "^19.2.7",
+    "recharts": "^3.9.2",
+    "tesseract.js": "^7.0.0"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.3.2",
+    "@types/node": "^26.1.0",
+    "@types/react": "^19.2.17",
+    "@types/react-dom": "^19.2.3",
+    "@vitejs/plugin-react": "^5.2.0",
+    "electron": "^43.1.0",
+    "electron-vite": "^5.0.0",
+    "tailwindcss": "^4.3.2",
+    "tsx": "^4.23.0",
+    "typescript": "^6.0.3",
+    "vite": "^7.3.6",
+    "vitest": "^4.1.10"
+  }
+}

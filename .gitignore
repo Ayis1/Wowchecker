@@ -1,0 +1,10 @@
+node_modules/
+out/
+dist/
+.env
+.webdata/
+*.local
+*.log
+*.tsbuildinfo
+*.traineddata*
+.DS_Store
