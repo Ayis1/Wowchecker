@@ -6,7 +6,7 @@ import { fmtRelative } from '../../format'
 import { useAnalysis } from '../../hooks/useAnalysis'
 import { ParseTimelineChart, SeasonScoreChart, WeeklyKeysChart } from '../charts'
 import { ChipGroup } from '../kit'
-import { Card, EmptyState, ErrorBox, Skeleton, Stat } from '../ui'
+import { Card, EmptyState, ErrorBox, Skeleton, Stat, WclOutageNotice } from '../ui'
 
 const TIMEFRAMES = [
   ['2w', '2 weeks', 14],
@@ -20,7 +20,7 @@ type Timeframe = (typeof TIMEFRAMES)[number][0]
 const MIN_LEVELS = [null, 10, 15, 20] as const
 
 export function TrendsTab({ charKey }: { charKey: CharacterKey }): React.JSX.Element {
-  const { rio, timeline, metrics, visibleRuns, reliability } = useAnalysis(charKey)
+  const { rio, timeline, metrics, visibleRuns, reliability, wclDegraded } = useAnalysis(charKey)
 
   const [frame, setFrame] = useState<Timeframe>('season')
   const [minLevel, setMinLevel] = useState<number | null>(null)
@@ -61,6 +61,7 @@ export function TrendsTab({ charKey }: { charKey: CharacterKey }): React.JSX.Ele
 
   return (
     <div className="space-y-3">
+      {wclDegraded && <WclOutageNotice className="rise rise-1" />}
       {inactive && (
         <div className="rise rise-1 rounded-lg border border-amber-500/30 bg-amber-500/5 px-4 py-2.5 text-[12.5px] text-amber-300">
           This player has not completed a visible Mythic+ run in over two weeks.

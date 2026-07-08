@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useIsFetching, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type {
   BlacklistedPlayer,
   CharacterKey,
@@ -122,6 +122,30 @@ export const useRecentReports = (key: CharacterKey | null) =>
     enabled: !!key,
     retry: false
   })
+
+/**
+ * Force-refresh every data source of one character: the main process marks the
+ * character's cache rows as not-servable (they stay on disk as the outage
+ * fallback), then all TanStack queries embedding the playerId refetch.
+ */
+export function useRefreshCharacter(key: CharacterKey | null) {
+  const qc = useQueryClient()
+  const id = key ? playerId(key) : null
+  const fetching = useIsFetching({
+    predicate: (q) => id != null && q.queryKey.includes(id)
+  })
+  const refresh = useMutation({
+    mutationFn: () => api.refreshCharacter(id!),
+    onSuccess: () =>
+      qc.invalidateQueries({ predicate: (q) => id != null && q.queryKey.includes(id) })
+  })
+  return {
+    refresh: () => {
+      if (id) refresh.mutate()
+    },
+    refreshing: refresh.isPending || fetching > 0
+  }
+}
 
 export function useRecentSearches() {
   const qc = useQueryClient()

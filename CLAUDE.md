@@ -21,6 +21,15 @@ OP.GG-style WoW Mythic+ scouting desktop app. Electron 43 + React 19 + TS + Tail
 - WCL GraphQL: `zoneRankings` takes `CharacterPageRankingMetricType`,
   `encounterRankings` takes `CharacterRankingMetricType`. Zone IDs are discovered at
   runtime (latest M+ / raid), never hardcoded.
+- WCL M+ parses: `byBracket: true` = percentile among players at the SAME key level —
+  this is what the WCL character page shows per dungeon (verified 8/8 exact vs char
+  109308183). Default (false) is the overall percentile across all levels. Ranks also
+  carry `report{code,fightID}` for deep links.
+- WCL rankings outages are REAL and multi-hour: the v2 API returns null rankings for
+  every character (no GraphQL error) while reports keep working and the website shows
+  the data. App detects it as "logged key runs exist but timeline empty" (wclDegraded
+  banner); empties cache only 5 min; ↻ force-refresh never deletes rows (armor keeps
+  old data). Diagnose with `npx tsx probe.tmp.ts 9` before suspecting app code.
 - Blizzard API: Bearer header only (query-param tokens rejected). No character-search
   API — typeahead uses raider.io `GET /api/search?term=` (undocumented but public).
 - Reliability stats are computed over raider.io's *visible* runs and must stay labeled
@@ -33,6 +42,31 @@ OP.GG-style WoW Mythic+ scouting desktop app. Electron 43 + React 19 + TS + Tail
 
 ## Session log (newest first)
 
+- **2026-07-08 (12)**: "Parses broken by usage changes" — root-caused to the WCL
+  upstream rankings outage (probe angle 9: 0/8 where it was 8/8 this morning; null
+  for all chars/partitions; website fine, reports fine), NOT the session-10 code;
+  the armor was what kept cached players alive. Hardened: empty payloads cache 5 min
+  (fast heal), wclDegraded banner (key runs exist + timeline empty), ↻ refresh via
+  in-memory forceRefresh timestamps (rows expire for serving but stay as armor
+  fallback — refreshing mid-outage retries yet keeps parses; verified live on Iari).
+  6 Store tests on :memory: sqlite; 42 total green.
+- **2026-07-08 (11, ran interleaved with 8–10)**: Cleared the session-6 16-task
+  backlog. CORE: timeline parses now `byBracket: true` (+ report code/fightID),
+  verified 8/8 exact vs the WCL character page for Iari-Ravencrest (probe angles
+  8/9 kept in probe.tmp.ts). Abandoned runs → Statistics w/ real loading state;
+  player tags (shared/analysis/tags.ts, min-sample guards); run rows open the exact
+  WCL fight; Trends cards follow the filters; Compare clear-all + settling gate
+  ("Crunching…" until every source loaded; recents chips were a stale-closure bug —
+  functional setKeys); notes→comments (SQLite migration, shift+click ⛔ QuickComment,
+  💬 indicator → Comments tab); OCR langs eng+spa+nor+swe+deu+fra+por+rus (dan
+  rejected: ñ→fi wrong-letter reads; ASCII-stripped misses are fine — rio search is
+  diacritic-insensitive); weights → Settings view w/ new defaults (35/10/…/10);
+  HelpTips, user-select:none + .selectable, web client verified over :8787,
+  blacklist/region-strict/favorites-UX sidebar work; created components/kit.tsx
+  (session 8 adopted it — post-merge I restored Input px/text defaults, dropped the
+  unused Select, and un-broke a JSDoc containing `*/` inside `px-*/text-*`).
+  36 tests green. User note: they share a limited plan with a friend — keep
+  catch-up reads targeted and this file lean.
 - **2026-07-08 (10)**: Cleared the 6-task backlog. WCL cost per cold profile open
   measured 66 pts via rateLimitData (keyRuns 26 > fightStats 17 > zoneRankings 11 >
   timeline 10) → cut to ~54 cold / ~0 warm: zoneRankings dropped from profile open

@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes, InputHTMLAttributes, SelectHTMLAttributes } from 'react'
+import type { ButtonHTMLAttributes, InputHTMLAttributes } from 'react'
 
 /**
  * Shared control kit: one place for the app's button/input/select/chip
@@ -44,6 +44,11 @@ export function Button({
   )
 }
 
+/**
+ * Text input. Height/width come from the call site; padding and font size are
+ * baked in — don't pass conflicting px- or text- utilities (Tailwind class
+ * order isn't last-wins), extend the kit instead if a new size is needed.
+ */
 export function Input({
   className = '',
   ...props
@@ -52,18 +57,6 @@ export function Input({
     <input
       spellCheck={false}
       className={`rounded border border-line-strong bg-ink-800 px-2 text-[12px] text-zinc-100 placeholder:text-zinc-600 outline-none focus:border-gold-400/60 ${className}`}
-      {...props}
-    />
-  )
-}
-
-export function Select({
-  className = '',
-  ...props
-}: SelectHTMLAttributes<HTMLSelectElement>): React.JSX.Element {
-  return (
-    <select
-      className={`rounded-md border border-line-strong bg-ink-800 px-1.5 font-display text-[11px] text-zinc-300 uppercase outline-none focus:border-gold-400/60 ${className}`}
       {...props}
     />
   )

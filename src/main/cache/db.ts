@@ -9,6 +9,15 @@ import type { BlacklistedPlayer, FavoritePlayer, PlayerComment, RecentSearch } f
  */
 export class Store {
   private db: DatabaseSync
+  /**
+   * playerId → epoch ms of the user's last "refresh character" click. Cache
+   * rows fetched BEFORE that moment are not served (forcing a refetch) but are
+   * kept on disk so the outage armor in cachedSince can still fall back to
+   * them — deleting rows instead would blank a working profile whenever the
+   * user refreshes during a WCL outage. In-memory on purpose: a restart
+   * clearing pending refreshes is fine.
+   */
+  private refreshedAt = new Map<string, number>()
 
   constructor(dbPath: string) {
     this.db = new DatabaseSync(dbPath)
@@ -60,13 +69,26 @@ export class Store {
     `)
   }
 
+  /** Mark every cache row of this player as not-servable until refetched. */
+  forceRefresh(playerId: string): void {
+    this.refreshedAt.set(playerId, Date.now())
+  }
+
+  /** True when the row predates a pending force-refresh for its player. */
+  private isForced(key: string, fetchedAt: number): boolean {
+    for (const [id, t] of this.refreshedAt) {
+      if (fetchedAt < t && key.includes(id)) return true
+    }
+    return false
+  }
+
   /** Fetch-through cache: returns cached payload when fresh, otherwise runs fetcher. */
   async cached<T>(key: string, ttlSeconds: number, fetcher: () => Promise<T>): Promise<T> {
     const row = this.db
       .prepare('SELECT payload, fetched_at, ttl_seconds FROM api_cache WHERE key = ?')
       .get(key) as { payload: string; fetched_at: number; ttl_seconds: number } | undefined
     const now = Date.now()
-    if (row && now - row.fetched_at < row.ttl_seconds * 1000) {
+    if (row && now - row.fetched_at < row.ttl_seconds * 1000 && !this.isForced(key, row.fetched_at)) {
       return JSON.parse(row.payload) as T
     }
     try {
@@ -101,13 +123,17 @@ export class Store {
     fetcher: () => Promise<T>
   ): Promise<T> {
     const UPLOAD_GRACE = 2 * 3600_000
+    // empty results are re-checked quickly: during a WCL rankings outage the
+    // API returns null/[] WITHOUT an error, and a fresh character must not be
+    // stuck with a cached empty timeline for the full TTL after recovery
+    const EMPTY_TTL = 300
     const emptyish = (payload: string): boolean =>
       payload === '[]' || payload === 'null' || payload === '{}'
     const row = this.db
       .prepare('SELECT payload, fetched_at, ttl_seconds FROM api_cache WHERE key = ?')
       .get(key) as { payload: string; fetched_at: number; ttl_seconds: number } | undefined
     const age = row ? Date.now() - row.fetched_at : Infinity
-    if (row) {
+    if (row && !this.isForced(key, row.fetched_at)) {
       const withinTtl = age < row.ttl_seconds * 1000
       // empty payloads never get the extension: WCL outages return null/[]
       // without an error, and an outage snapshot must not stick for days
@@ -120,18 +146,14 @@ export class Store {
     }
     try {
       const data = await fetcher()
+      const gotEmpty = emptyish(JSON.stringify(data ?? null))
       // a refetch that comes back EMPTY while we hold non-empty data is far
       // more likely an upstream outage than real (rankings don't vanish
       // mid-season) — serve the old data and leave the cache untouched
-      if (
-        row &&
-        !emptyish(row.payload) &&
-        emptyish(JSON.stringify(data ?? null)) &&
-        age < maxStaleSeconds * 1000
-      ) {
+      if (row && !emptyish(row.payload) && gotEmpty && age < maxStaleSeconds * 1000) {
         return JSON.parse(row.payload) as T
       }
-      this.cachePut(key, data, ttlSeconds)
+      this.cachePut(key, data, gotEmpty ? Math.min(ttlSeconds, EMPTY_TTL) : ttlSeconds)
       return data
     } catch (err) {
       if (row) return JSON.parse(row.payload) as T // serve stale over nothing

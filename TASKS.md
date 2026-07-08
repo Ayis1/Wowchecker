@@ -10,6 +10,24 @@ items to **Done** with a date, and note anything learned in CLAUDE.md's session 
 
 ## Done
 
+- [x] 2026-07-08 — "Parses broken by API usage changes": NOT a code regression —
+      diagnosed as the ongoing WCL upstream outage: the v2 API returns null for
+      character rankings (encounterRankings AND zoneRankings, every character, every
+      partition, overall and bracket) while reports still work and the WCL WEBSITE
+      still shows the numbers (verified live with probe angles 8/9 + a page fetch).
+      Cached players survived via the outage armor; uncached players had nothing.
+      App-side hardening: (a) empty results now cache with a short 5-min TTL so
+      fresh characters heal right after WCL recovers (was: stuck 30 min per retry);
+      (b) amber outage notice on M+ & Trends when logged keystone runs exist but the
+      parse timeline is empty — that combination only happens during this outage;
+      (c) 6 new Store unit tests (in-memory node:sqlite) covering armor, extension,
+      empty-TTL and force-refresh.
+- [x] 2026-07-08 — Refresh-character-data button: ↻ in the profile header (spins
+      while anything refetches). Main-process `Store.forceRefresh(playerId)` marks
+      rows fetched before the click as not-servable instead of DELETING them — so a
+      refresh during a WCL outage retries the API but the armor still restores the
+      held parses (verified live: refreshed Iari mid-outage, all parses survived);
+      renderer invalidates every TanStack query embedding the playerId.
 - [x] 2026-07-08 — WCL usage cut, measured with rateLimitData: cold profile open was
       66 pts (timeline 10, zoneRankings×2 11, keyRuns 26, fightStats 17, zones 2) →
       ~54 cold and ~0 warm. Changes: (a) zoneRankings no longer fetched on profile

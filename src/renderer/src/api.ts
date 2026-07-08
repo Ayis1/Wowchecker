@@ -84,6 +84,7 @@ export const api = {
       dataUrl
     ),
 
+  refreshCharacter: (playerId: string) => call<void>('app:refreshCharacter', playerId),
   getRecentSearches: () => call<RecentSearch[]>('app:recentSearches:get'),
   addRecentSearch: (entry: RecentSearch) => call<void>('app:recentSearches:add', entry),
   getFavorites: () => call<FavoritePlayer[]>('app:favorites:get'),

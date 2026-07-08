@@ -3,7 +3,7 @@ import type { CharacterKey, CharacterSummary, RankingResult, RioProfile } from '
 import type { PlayerTag } from '@shared/analysis/tags'
 import { CLASS_COLORS, scoreColor } from '@shared/wow'
 import { fmtRelative, capitalize } from '../format'
-import { playerId, useBlacklist, useFavorites } from '../hooks/queries'
+import { playerId, useBlacklist, useFavorites, useRefreshCharacter } from '../hooks/queries'
 import { QuickComment } from './QuickComment'
 import { HoverTip, Skeleton } from './ui'
 
@@ -27,6 +27,7 @@ export function PlayerHeader({
 }): React.JSX.Element {
   const { favorites, toggleFavorite } = useFavorites()
   const { toggleBlacklisted, isListed } = useBlacklist()
+  const { refresh, refreshing } = useRefreshCharacter(charKey)
   const [quickComment, setQuickComment] = useState(false)
 
   if (loading || !character) {
@@ -144,6 +145,16 @@ export function PlayerHeader({
                 />
               )}
             </span>
+            <button
+              onClick={refresh}
+              disabled={refreshing}
+              title="Refresh character data — refetches every source, bypassing the cache"
+              className={`translate-y-[-1px] text-[15px] leading-none transition-colors ${
+                refreshing ? 'animate-spin cursor-default text-gold-400' : 'text-zinc-600 hover:text-gold-300'
+              }`}
+            >
+              ↻
+            </button>
             {listed && (
               <span className="rounded border border-red-500/40 bg-red-500/10 px-1.5 py-px font-display text-[9.5px] font-bold tracking-[0.14em] text-red-400 uppercase">
                 Blacklisted

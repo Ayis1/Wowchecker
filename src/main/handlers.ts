@@ -76,6 +76,9 @@ export const channelHandlers: Record<string, ChannelHandler> = {
   'app:blacklist:toggle': h('app', (entry: BlacklistedPlayer) =>
     getStore().toggleBlacklisted(entry)
   ),
+  // Force-refresh: rows fetched before this moment stop being served but stay
+  // on disk as the outage-armor fallback (see Store.forceRefresh).
+  'app:refreshCharacter': h('app', (playerId: string) => getStore().forceRefresh(playerId)),
   'app:comments:get': h('app', (playerId: string) => getStore().getComments(playerId)),
   'app:comments:add': h('app', (playerId: string, text: string) =>
     getStore().addComment(playerId, text)

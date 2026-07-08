@@ -135,6 +135,17 @@ export function useAnalysis(charKey: CharacterKey | null) {
     keyRuns.isLoading ||
     fightStats.isLoading
 
+  // WCL's rankings API intermittently returns null/[] without an error while
+  // the rest of their API keeps working. Logged keystone runs existing (from
+  // the reports scan) with a completely empty parse timeline is that outage —
+  // a player who logs runs always has ranks. Cached players are unaffected
+  // (outage armor in the main process serves their previous data).
+  const wclDegraded =
+    !timeline.isLoading &&
+    !keyRuns.isLoading &&
+    (timeline.data?.length ?? 0) === 0 &&
+    (keyRuns.data?.length ?? 0) > 0
+
   return {
     character,
     rio,
@@ -148,6 +159,7 @@ export function useAnalysis(charKey: CharacterKey | null) {
     saveWeights,
     scoreRange,
     settling,
+    wclDegraded,
     ...analysis
   }
 }

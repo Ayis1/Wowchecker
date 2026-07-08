@@ -286,6 +286,19 @@ export function ErrorBox({
   )
 }
 
+/** Amber notice shown when WCL's rankings API is down but the player demonstrably has logged runs. */
+export function WclOutageNotice({ className = '' }: { className?: string }): React.JSX.Element {
+  return (
+    <div
+      className={`rounded-lg border border-amber-500/30 bg-amber-500/5 px-4 py-2.5 text-[12.5px] leading-relaxed text-amber-300 ${className}`}
+    >
+      Warcraft Logs is not returning parse rankings right now (an upstream outage — this player
+      has logged runs, so percentiles should exist). Previously viewed players keep their cached
+      parses. The data recovers automatically; ↻ in the header retries immediately.
+    </div>
+  )
+}
+
 export function EmptyState({ title, hint }: { title: string; hint?: string }): React.JSX.Element {
   return (
     <div className="flex flex-col items-center justify-center rounded-lg border border-dashed border-line-strong py-10 text-center">

@@ -17,7 +17,8 @@ import {
   Stat,
   StatRowSkeleton,
   TableCardSkeleton,
-  useTableSort
+  useTableSort,
+  WclOutageNotice
 } from '../ui'
 
 function RunBadge({ run }: { run: RioRun }): React.JSX.Element {
@@ -78,7 +79,7 @@ interface ScoutRow {
 }
 
 export function MythicPlusTab({ charKey }: { charKey: CharacterKey }): React.JSX.Element {
-  const { rio, timeline, abandon, reliability, keyRuns } = useAnalysis(charKey)
+  const { rio, timeline, abandon, reliability, keyRuns, wclDegraded } = useAnalysis(charKey)
 
   // M+ timeline points grouped per dungeon for the scouting table join
   const parsesByDungeon = useMemo(() => {
@@ -196,6 +197,8 @@ export function MythicPlusTab({ charKey }: { charKey: CharacterKey }): React.JSX
 
   return (
     <div className="space-y-3">
+      {wclDegraded && <WclOutageNotice className="rise rise-1" />}
+
       {/* headline stats */}
       <div className="rise rise-1 grid grid-cols-5 gap-3">
         <Stat
