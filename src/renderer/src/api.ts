@@ -88,8 +88,12 @@ export const api = {
   getBlacklist: () => call<import('@shared/types').BlacklistedPlayer[]>('app:blacklist:get'),
   toggleBlacklisted: (entry: import('@shared/types').BlacklistedPlayer) =>
     call<boolean>('app:blacklist:toggle', entry),
-  getNote: (playerId: string) => call<string>('app:note:get', playerId),
-  setNote: (playerId: string, text: string) => call<void>('app:note:set', playerId, text),
+  getComments: (playerId: string) =>
+    call<import('@shared/types').PlayerComment[]>('app:comments:get', playerId),
+  addComment: (playerId: string, text: string) =>
+    call<import('@shared/types').PlayerComment | null>('app:comments:add', playerId, text),
+  deleteComment: (commentId: string) => call<void>('app:comments:delete', commentId),
+  getCommentedPlayerIds: () => call<string[]>('app:comments:playerIds'),
   getWeights: () => call<RankingWeights>('app:weights:get'),
   setWeights: (w: RankingWeights) => call<void>('app:weights:set', w),
   getRegion: () => call<Region>('app:region:get'),

@@ -71,8 +71,12 @@ export const channelHandlers: Record<string, ChannelHandler> = {
   'app:blacklist:toggle': h('app', (entry: BlacklistedPlayer) =>
     getStore().toggleBlacklisted(entry)
   ),
-  'app:note:get': h('app', (playerId: string) => getStore().getNote(playerId)),
-  'app:note:set': h('app', (playerId: string, text: string) => getStore().setNote(playerId, text)),
+  'app:comments:get': h('app', (playerId: string) => getStore().getComments(playerId)),
+  'app:comments:add': h('app', (playerId: string, text: string) =>
+    getStore().addComment(playerId, text)
+  ),
+  'app:comments:delete': h('app', (commentId: string) => getStore().deleteComment(commentId)),
+  'app:comments:playerIds': h('app', () => getStore().commentedPlayerIds()),
   'app:weights:get': h('app', () => {
     // merge over defaults so factor renames/additions never yield undefined weights
     const stored = getStore().getSetting<Partial<RankingWeights>>('rankingWeights', DEFAULT_WEIGHTS)

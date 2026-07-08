@@ -43,6 +43,17 @@ export function LogsTab({ charKey }: { charKey: CharacterKey }): React.JSX.Eleme
     () => (timeline.data ? dungeonParseStats(timeline.data) : []),
     [timeline.data]
   )
+  // M+ averages the way the WCL character page computes its top box: mean of
+  // the per-dungeon bracket parses (zoneRankings averages are overall-percentile
+  // based and would contradict the per-dungeon table below).
+  const bracketAvg = useMemo(() => {
+    if (!dungeonStats.length) return null
+    const mean = (xs: number[]): number => xs.reduce((a, b) => a + b, 0) / xs.length
+    return {
+      best: mean(dungeonStats.map((d) => d.best)),
+      median: mean(dungeonStats.map((d) => d.median))
+    }
+  }, [dungeonStats])
 
   const role = character.data?.role
   const metricNote =
@@ -86,25 +97,39 @@ export function LogsTab({ charKey }: { charKey: CharacterKey }): React.JSX.Eleme
           <div className="rise rise-2 grid grid-cols-4 gap-3">
             <Stat
               label="Best Average"
+              help={
+                view === 'mplus'
+                  ? 'Mean of each dungeon\'s best parse at its max logged key level — the same construction as the top box on the WCL character page.'
+                  : 'bestPerformanceAverage from Warcraft Logs zone rankings — average of your best percentile per boss.'
+              }
               value={
-                rankings.data.bestPerformanceAverage != null ? (
+                view === 'mplus' ? (
+                  bracketAvg ? <Pct value={bracketAvg.best} /> : '—'
+                ) : rankings.data.bestPerformanceAverage != null ? (
                   <Pct value={rankings.data.bestPerformanceAverage} />
                 ) : (
                   '—'
                 )
               }
-              sub={`metric: ${metric}`}
+              sub={view === 'mplus' ? `per-dungeon best @ max key · ${metric}` : `metric: ${metric}`}
             />
             <Stat
               label="Median Average"
+              help={
+                view === 'mplus'
+                  ? 'Mean of each dungeon\'s median parse at its max logged key level — typical performance rather than best-case.'
+                  : 'medianPerformanceAverage from Warcraft Logs zone rankings — average of your median percentile per boss.'
+              }
               value={
-                rankings.data.medianPerformanceAverage != null ? (
+                view === 'mplus' ? (
+                  bracketAvg ? <Pct value={bracketAvg.median} /> : '—'
+                ) : rankings.data.medianPerformanceAverage != null ? (
                   <Pct value={rankings.data.medianPerformanceAverage} />
                 ) : (
                   '—'
                 )
               }
-              sub="across all encounters"
+              sub={view === 'mplus' ? 'per-dungeon median @ max key' : 'across all encounters'}
             />
             <Stat
               label="Logged Kills"
@@ -123,6 +148,7 @@ export function LogsTab({ charKey }: { charKey: CharacterKey }): React.JSX.Eleme
           {view === 'mplus' ? (
             <Card
               title="Per-Dungeon Performance at Max Key"
+              help="Every logged parse grouped per dungeon via Warcraft Logs encounterRankings; each row shows the highest key level with a log and the best/median percentile among players at that same level (byBracket, as WCL's character page shows)."
               className="rise rise-3"
               aside={
                 <span className="text-[10.5px] text-zinc-600">
@@ -149,7 +175,7 @@ export function LogsTab({ charKey }: { charKey: CharacterKey }): React.JSX.Eleme
                       <th className="pb-2 text-right">Runs @ Max</th>
                     </tr>
                   </thead>
-                  <tbody className="text-[12.5px]">
+                  <tbody className="selectable text-[12.5px]">
                     {dungeonStats.map((d) => (
                       <tr key={d.encounterId} className="border-t border-line/60">
                         <td className="py-2 text-zinc-300">{d.encounterName}</td>
@@ -191,7 +217,7 @@ export function LogsTab({ charKey }: { charKey: CharacterKey }): React.JSX.Eleme
                       <th className="pb-2 text-right">Spec</th>
                     </tr>
                   </thead>
-                  <tbody className="text-[12.5px]">
+                  <tbody className="selectable text-[12.5px]">
                     {rankings.data.encounters.map((e) => (
                       <tr key={e.encounterId} className="border-t border-line/60">
                         <td className="py-2 text-zinc-300">{e.encounterName}</td>
@@ -224,7 +250,7 @@ export function LogsTab({ charKey }: { charKey: CharacterKey }): React.JSX.Eleme
         ) : !reports.data || reports.data.reports.length === 0 ? (
           <EmptyState title="No public reports found for this character" />
         ) : (
-          <ul className="divide-y divide-line/60">
+          <ul className="selectable divide-y divide-line/60">
             {reports.data.reports.slice(0, 10).map((r) => (
               <li key={r.code} className="flex items-center gap-3 py-2">
                 <a

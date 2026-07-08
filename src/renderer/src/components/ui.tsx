@@ -2,16 +2,40 @@ import type { ReactNode } from 'react'
 import type { ApiError } from '@shared/types'
 import { ApiFailure } from '../api'
 
+/**
+ * Hoverable "?" explaining how a value is fetched and processed. Pure CSS —
+ * no positioning library; keep `text` to a couple of sentences.
+ */
+export function HelpTip({ text, align = 'center' }: { text: string; align?: 'center' | 'right' }): React.JSX.Element {
+  return (
+    <span className="group/help relative inline-flex">
+      <span className="flex h-3.5 w-3.5 cursor-help items-center justify-center rounded-full border border-line-strong font-sans text-[9px] font-medium text-zinc-500 transition-colors group-hover/help:border-gold-400/50 group-hover/help:text-gold-300">
+        ?
+      </span>
+      <span
+        className={`pointer-events-none absolute top-full z-50 mt-1.5 w-72 rounded-md border border-line-strong bg-ink-850 p-2.5 text-left font-sans text-[11px] leading-relaxed font-normal tracking-normal normal-case text-zinc-300 normal-nums opacity-0 shadow-xl shadow-black/50 transition-opacity duration-100 group-hover/help:opacity-100 ${
+          align === 'right' ? 'right-0' : 'left-1/2 -translate-x-1/2'
+        }`}
+      >
+        {text}
+      </span>
+    </span>
+  )
+}
+
 export function Card({
   children,
   className = '',
   title,
-  aside
+  aside,
+  help
 }: {
   children: ReactNode
   className?: string
   title?: string
   aside?: ReactNode
+  /** "?" tooltip next to the title: how the card's data is fetched/processed */
+  help?: string
 }): React.JSX.Element {
   return (
     <section
@@ -19,8 +43,9 @@ export function Card({
     >
       {title !== undefined && (
         <header className="flex items-center justify-between border-b border-line px-4 py-2.5">
-          <h3 className="font-display text-[11px] font-semibold tracking-[0.14em] text-zinc-400 uppercase">
+          <h3 className="flex items-center gap-1.5 font-display text-[11px] font-semibold tracking-[0.14em] text-zinc-400 uppercase">
             {title}
+            {help && <HelpTip text={help} />}
           </h3>
           {aside}
         </header>
@@ -34,17 +59,21 @@ export function Stat({
   label,
   value,
   sub,
-  color
+  color,
+  help
 }: {
   label: string
   value: ReactNode
   sub?: ReactNode
   color?: string
+  /** "?" tooltip next to the label: how the value is fetched/processed */
+  help?: string
 }): React.JSX.Element {
   return (
     <div className="rounded-lg border border-line bg-ink-800 px-4 py-3">
-      <div className="font-display text-[10px] font-medium tracking-[0.16em] text-zinc-500 uppercase">
+      <div className="flex items-center gap-1.5 font-display text-[10px] font-medium tracking-[0.16em] text-zinc-500 uppercase">
         {label}
+        {help && <HelpTip text={help} />}
       </div>
       <div className="mt-1 font-mono text-xl font-semibold" style={color ? { color } : undefined}>
         {value}

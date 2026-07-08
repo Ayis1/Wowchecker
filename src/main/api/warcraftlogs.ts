@@ -206,6 +206,7 @@ interface EncounterRanksRaw {
     spec?: string
     /** keystone level for M+ parses */
     bracketData?: number | null
+    report?: { code: string; fightID: number } | null
   }[]
 }
 
@@ -213,6 +214,12 @@ interface EncounterRanksRaw {
  * All individual logged parses for every encounter in a zone, merged into a
  * single time-ordered list. Sent as ONE aliased GraphQL query to stay well
  * inside WCL rate limits.
+ *
+ * byBracket: true — rankPercent is computed within the run's bracket (the
+ * keystone level for M+), which is exactly what the WCL character page shows
+ * per dungeon. Without it rankPercent is the overall percentile across all
+ * key levels. Verified vs character 109308183 zone 47: bracket ranks at the
+ * page's key level match the page's Best %/Median % on all 8 dungeons.
  */
 export async function getParseTimeline(
   key: CharacterKey,
@@ -220,14 +227,14 @@ export async function getParseTimeline(
   metric: WclMetric
 ): Promise<WclRankTimelinePoint[]> {
   return getStore().cached(
-    // "timeline2": v2 payload carries keystoneLevel
-    `wcl:timeline2:${key.region}/${key.realm}/${key.name}:${zoneId}:${metric}`,
+    // "timeline4": v4 = bracket (per-key-level) rank percents + report links
+    `wcl:timeline4:${key.region}/${key.realm}/${key.name}:${zoneId}:${metric}`,
     1800,
     async () => {
       const encounters = await getZoneEncounters(zoneId)
       if (!encounters.length) return []
       const fields = encounters
-        .map((e, i) => `e${i}: encounterRankings(encounterID: ${e.id}, metric: $metric)`)
+        .map((e, i) => `e${i}: encounterRankings(encounterID: ${e.id}, metric: $metric, byBracket: true)`)
         .join('\n')
       const data = await gql<{
         characterData: { character: Record<string, EncounterRanksRaw> | null }
@@ -256,7 +263,9 @@ export async function getParseTimeline(
             spec: r.spec ?? null,
             encounterId: enc.id,
             encounterName: enc.name,
-            keystoneLevel: r.bracketData ?? null
+            keystoneLevel: r.bracketData ?? null,
+            reportCode: r.report?.code ?? null,
+            fightId: r.report?.fightID ?? null
           })
         }
       })

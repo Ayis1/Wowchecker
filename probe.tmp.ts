@@ -177,7 +177,131 @@ async function angle7(): Promise<void> {
   console.log(JSON.stringify(er.characterData.character?.e, null, 1).slice(0, 4000))
 }
 
-const angles: Record<string, () => Promise<void>> = { '1': angle1, '2': angle2, '3': angle3, '4': angle4, '5': angle5, '7': angle7 }
+async function angle8(): Promise<void> {
+  // byBracket: does it reproduce the parses WCL shows on the M+ character page?
+  // Ground truth: https://www.warcraftlogs.com/character/id/109308183?zone=47
+  const args = await wcl<{ __type: { fields: { name: string; args: { name: string; type: { name: string | null; kind: string } }[] }[] } }>(
+    `query { __type(name: "Character") { fields { name args { name type { name kind } } } } }`
+  )
+  for (const f of args.__type.fields.filter((f) => /Rankings/.test(f.name)))
+    console.log(f.name, 'args:', f.args.map((a) => `${a.name}:${a.type.name ?? a.type.kind}`).join(' '))
+
+  const charId = 109308183
+  const zoneID = 47
+  for (const byBracket of [false, true]) {
+    const zr = await wcl<{ characterData: { character: { name: string; zoneRankings: { bestPerformanceAverage: number; medianPerformanceAverage: number; rankings: { encounter: { id: number; name: string }; rankPercent: number | null; medianPercent: number | null; totalKills: number; allStars?: unknown }[] } } | null } }>(
+      `query ($id: Int!, $zoneID: Int!, $byBracket: Boolean!) {
+        characterData { character(id: $id) {
+          name
+          zoneRankings(zoneID: $zoneID, metric: dps, byBracket: $byBracket)
+        } }
+      }`,
+      { id: charId, zoneID, byBracket }
+    )
+    const c = zr.characterData.character!
+    console.log(`\n=== zoneRankings byBracket=${byBracket} (${c.name}) ===`)
+    console.log('bestAvg:', c.zoneRankings.bestPerformanceAverage, 'medianAvg:', c.zoneRankings.medianPerformanceAverage)
+    for (const r of c.zoneRankings.rankings)
+      console.log(`  ${r.encounter.name.padEnd(30)} best=${r.rankPercent?.toFixed(1)} median=${r.medianPercent?.toFixed(1)} kills=${r.totalKills}`)
+  }
+
+  // encounterRankings ranks with/without byBracket for the first dungeon
+  const encs = await wcl<{ worldData: { zone: { encounters: { id: number; name: string }[] } | null } }>(
+    `query ($id: Int!) { worldData { zone(id: $id) { encounters { id name } } } }`,
+    { id: zoneID }
+  )
+  const enc = encs.worldData.zone!.encounters[0]
+  for (const byBracket of [false, true]) {
+    const er = await wcl<{ characterData: { character: { e: { ranks?: { startTime: number; rankPercent: number | null; bracketData: number | null; amount: number }[] } } | null } }>(
+      `query ($id: Int!, $encounterID: Int!, $byBracket: Boolean!) {
+        characterData { character(id: $id) {
+          e: encounterRankings(encounterID: $encounterID, metric: dps, byBracket: $byBracket)
+        } }
+      }`,
+      { id: charId, encounterID: enc.id, byBracket }
+    )
+    const ranks = er.characterData.character?.e.ranks ?? []
+    console.log(`\n=== encounterRankings ${enc.name} byBracket=${byBracket}: ${ranks.length} ranks ===`)
+    for (const r of ranks.slice(0, 10))
+      console.log(`  key=${r.bracketData} pct=${r.rankPercent?.toFixed(1)} amount=${Math.round(r.amount)} t=${new Date(r.startTime).toISOString().slice(0, 10)}`)
+  }
+}
+
+async function angle9(): Promise<void> {
+  // Reproduce the WCL character-page M+ table exactly from byBracket ranks.
+  // Page ground truth (fetched 2026-07-08, char 109308183 "Iari", zone 47):
+  const page: Record<string, { level: number; best: number; median: number }> = {
+    "Algeth'ar Academy": { level: 21, best: 39, median: 39 },
+    "Magisters' Terrace": { level: 21, best: 30, median: 30 },
+    'Maisara Caverns': { level: 21, best: 62, median: 54 },
+    'Nexus-Point Xenas': { level: 21, best: 87, median: 87 },
+    'Pit of Saron': { level: 21, best: 66, median: 66 },
+    'Seat of the Triumvirate': { level: 20, best: 92, median: 91 },
+    Skyreach: { level: 20, best: 100, median: 93 },
+    'Windrunner Spire': { level: 21, best: 64, median: 64 }
+  }
+  const charId = 109308183
+  const zoneID = 47
+  const encs = await wcl<{ worldData: { zone: { encounters: { id: number; name: string }[] } | null } }>(
+    `query ($id: Int!) { worldData { zone(id: $id) { encounters { id name } } } }`,
+    { id: zoneID }
+  )
+  const fields = encs.worldData.zone!.encounters
+    .map((e, i) => `e${i}: encounterRankings(encounterID: ${e.id}, metric: dps, byBracket: true)`)
+    .join('\n')
+  const data = await wcl<{ characterData: { character: Record<string, { ranks?: { rankPercent: number | null; bracketData: number | null }[] }> | null } }>(
+    `query ($id: Int!) { characterData { character(id: $id) { ${fields} } } }`,
+    { id: charId }
+  )
+  const median = (xs: number[]): number => {
+    const s = [...xs].sort((a, b) => a - b)
+    const mid = Math.floor(s.length / 2)
+    return s.length % 2 ? s[mid] : (s[mid - 1] + s[mid]) / 2
+  }
+  let pass = 0
+  let fail = 0
+  encs.worldData.zone!.encounters.forEach((enc, i) => {
+    const expected = page[enc.name]
+    if (!expected) return
+    const ranks = data.characterData.character?.[`e${i}`]?.ranks ?? []
+    const at = ranks.filter((r) => r.bracketData === expected.level && r.rankPercent != null).map((r) => r.rankPercent!)
+    const best = at.length ? Math.max(...at) : NaN
+    const med = at.length ? median(at) : NaN
+    const ok = Math.round(best) === expected.best && Math.round(med) === expected.median
+    ok ? pass++ : fail++
+    console.log(
+      `${ok ? 'PASS' : 'FAIL'} ${enc.name.padEnd(26)} L${expected.level} n=${at.length}  best ${best.toFixed(1)} vs page ${expected.best} · median ${med.toFixed(1)} vs page ${expected.median}`
+    )
+    if (!ok) console.log('  all ranks:', ranks.map((r) => `+${r.bracketData}:${r.rankPercent?.toFixed(1)}`).join(' '))
+  })
+  console.log(`\n${pass} pass, ${fail} fail`)
+}
+
+async function angle10(): Promise<void> {
+  // EMEA OCR coverage: do æ ø å ä ö ü ß é ñ ç survive with the extended lang set?
+  const { createWorker } = await import('tesseract.js')
+  const { extractCandidates } = await import('./src/shared/ocr')
+  const { readFileSync } = await import('fs')
+  const expected = ['Bjørnülf', 'Sørine', 'Ræven', 'Müllerín', 'Ångstrøm', 'Señorita', 'Fjällräv', 'Çelebi']
+  const worker = await createWorker(['eng', 'spa', 'nor', 'swe', 'deu', 'fra', 'por', 'rus'], 1, {
+    cacheMethod: 'readWrite',
+    cachePath: '.'
+  })
+  const res = await worker.recognize(readFileSync('emea-sample.tmp.png'))
+  await worker.terminate()
+  console.log('--- raw text ---\n' + res.data.text)
+  const names = extractCandidates(res.data.text).map((c) => c.name)
+  console.log('--- candidates ---', names.join(', '))
+  let pass = 0
+  for (const e of expected) {
+    const ok = names.includes(e)
+    if (ok) pass++
+    console.log(`${ok ? 'PASS' : 'FAIL'} ${e}${ok ? '' : ` → got ${names.find((n) => n.length >= 4 && e.toLowerCase().startsWith(n.slice(0, 2).toLowerCase())) ?? '??'}`}`)
+  }
+  console.log(`${pass}/${expected.length} exact`)
+}
+
+const angles: Record<string, () => Promise<void>> = { '1': angle1, '2': angle2, '3': angle3, '4': angle4, '5': angle5, '7': angle7, '8': angle8, '9': angle9, '10': angle10 }
 angles[angle]().catch((e) => {
   console.error(e)
   process.exit(1)

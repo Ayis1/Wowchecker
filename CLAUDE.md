@@ -33,6 +33,9 @@ OP.GG-style WoW Mythic+ scouting desktop app. Electron 43 + React 19 + TS + Tail
 
 ## Session log (newest first)
 
+- **2026-07-08 (6)**: Backlog triage only — 16 user-reported tasks added to TASKS.md
+  (correct WCL dungeon parses at key level marked CORE/top; Compare fixes, notes→
+  comments, OCR EMEA coverage, weights→Settings, UI polish). No app code changed.
 - **2026-07-08 (5)**: Import v3 — OCR: header-anchored name-column detection
   (`findNameColumn` in shared/ocr, "Name"/"Имя" header + left-edge-cluster fallback,
   image-edge-clipped words dropped), column cropped + 4× upscaled via `nativeImage`

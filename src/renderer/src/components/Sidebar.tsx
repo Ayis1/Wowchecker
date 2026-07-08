@@ -1,9 +1,29 @@
-import type { CharacterKey, Region } from '@shared/types'
+import { useState } from 'react'
+import type { CharacterKey, FavoritePlayer, Region } from '@shared/types'
 import { CLASS_COLORS } from '@shared/wow'
 import { CharacterTypeahead } from './CharacterTypeahead'
-import { useFavorites, useRecentSearches, useRegion } from '../hooks/queries'
+import { useBlacklist, useFavorites, useRecentSearches, useRegion } from '../hooks/queries'
 
 const REGIONS: Region[] = ['eu', 'us', 'kr', 'tw']
+
+interface SidebarEntry {
+  region: Region
+  realm: string
+  name: string
+  displayName: string
+  realmName: string
+  className: string | null
+}
+
+const asFavorite = (it: SidebarEntry): FavoritePlayer => ({
+  region: it.region,
+  realm: it.realm,
+  name: it.name,
+  displayName: it.displayName,
+  realmName: it.realmName,
+  className: it.className,
+  addedAt: Date.now()
+})
 
 export function Sidebar({
   onSelect,
@@ -13,17 +33,20 @@ export function Sidebar({
 }: {
   onSelect: (key: CharacterKey) => void
   selected: CharacterKey | null
-  mode: 'player' | 'compare' | 'import'
-  setMode: (m: 'player' | 'compare' | 'import') => void
+  mode: 'player' | 'compare' | 'import' | 'settings'
+  setMode: (m: 'player' | 'compare' | 'import' | 'settings') => void
 }): React.JSX.Element {
   const { region, setRegion } = useRegion()
   const { recents } = useRecentSearches()
-  const { favorites } = useFavorites()
+  const { favorites, toggleFavorite } = useFavorites()
+  const { isListed } = useBlacklist()
+  const [dragOverFavs, setDragOverFavs] = useState(false)
 
-  const entryList = (
-    items: { region: Region; realm: string; name: string; displayName: string; realmName: string; className: string | null }[],
-    empty: string
-  ): React.JSX.Element => (
+  // favorites are pinned above — repeating them under Recent is just noise
+  const favIds = new Set(favorites.map((f) => `${f.region}/${f.realm}/${f.name}`))
+  const recentsShown = recents.filter((r) => !favIds.has(`${r.region}/${r.realm}/${r.name}`))
+
+  const entryList = (items: SidebarEntry[], empty: string, kind: 'fav' | 'recent'): React.JSX.Element => (
     <ul className="mt-1 space-y-px">
       {items.length === 0 && <li className="px-3 py-1.5 text-[11.5px] text-zinc-600">{empty}</li>}
       {items.map((it) => {
@@ -32,22 +55,44 @@ export function Sidebar({
           selected.region === it.region &&
           selected.realm === it.realm &&
           selected.name === it.name
+        const listed = isListed({ region: it.region, realm: it.realm, name: it.name })
         return (
           <li key={`${it.region}/${it.realm}/${it.name}`}>
             <button
               onClick={() => onSelect({ region: it.region, realm: it.realm, name: it.name })}
+              draggable={kind === 'recent'}
+              onDragStart={(e) => e.dataTransfer.setData('application/x-wowchecker-entry', JSON.stringify(it))}
               className={`group flex w-full items-baseline gap-2 rounded-md px-3 py-1.5 text-left transition-colors ${
                 active ? 'bg-gold-400/10' : 'hover:bg-white/[0.04]'
-              }`}
+              } ${listed ? 'bg-red-500/[0.06]' : ''}`}
             >
+              {listed && (
+                <span title="Blacklisted" className="shrink-0 text-[10px] text-red-400">⛔</span>
+              )}
               <span
                 className="truncate text-[13px] font-medium"
-                style={{ color: it.className ? CLASS_COLORS[it.className] : '#d4d4d8' }}
+                style={{ color: listed ? '#f87171' : it.className ? CLASS_COLORS[it.className] : '#d4d4d8' }}
               >
                 {it.displayName}
               </span>
               <span className="ml-auto shrink-0 text-[10.5px] text-zinc-600 group-hover:text-zinc-500">
                 {it.realmName}
+              </span>
+              {/* star-on-hover: add (recents) / remove (favorites) without opening the profile */}
+              <span
+                role="button"
+                title={kind === 'fav' ? 'Remove from favorites' : 'Add to favorites'}
+                onClick={(e) => {
+                  e.stopPropagation()
+                  toggleFavorite(asFavorite(it))
+                }}
+                className={`shrink-0 text-[13px] leading-none transition-opacity ${
+                  kind === 'fav'
+                    ? 'text-gold-400 opacity-0 group-hover:opacity-100'
+                    : 'text-zinc-500 opacity-0 hover:text-gold-300 group-hover:opacity-100'
+                }`}
+              >
+                {kind === 'fav' ? '★' : '☆'}
               </span>
             </button>
           </li>
@@ -79,13 +124,15 @@ export function Sidebar({
           [
             ['player', 'Player'],
             ['compare', 'Compare'],
-            ['import', 'Import']
+            ['import', 'Import'],
+            ['settings', '⚙']
           ] as const
         ).map(([m, label]) => (
           <button
             key={m}
             onClick={() => setMode(m)}
-            className={`flex-1 rounded-md border px-2 py-1.5 font-display text-[10px] font-semibold tracking-[0.12em] uppercase transition-colors ${
+            title={m === 'settings' ? 'Settings' : undefined}
+            className={`${m === 'settings' ? 'px-2.5' : 'flex-1 px-2'} rounded-md border py-1.5 font-display text-[10px] font-semibold tracking-[0.12em] uppercase transition-colors ${
               mode === m
                 ? 'border-gold-400/40 bg-gold-400/10 text-gold-300'
                 : 'border-line bg-transparent text-zinc-500 hover:text-zinc-300'
@@ -119,14 +166,38 @@ export function Sidebar({
 
       {/* lists */}
       <div className="min-h-0 flex-1 overflow-y-auto px-1.5 py-3">
-        <h4 className="px-3 font-display text-[10px] font-semibold tracking-[0.2em] text-zinc-600 uppercase">
-          Favorites
-        </h4>
-        {entryList(favorites, 'Star a player to pin them here.')}
+        {/* favorites — also a drop target for recent rows */}
+        <div
+          onDragOver={(e) => {
+            if (e.dataTransfer.types.includes('application/x-wowchecker-entry')) {
+              e.preventDefault()
+              setDragOverFavs(true)
+            }
+          }}
+          onDragLeave={() => setDragOverFavs(false)}
+          onDrop={(e) => {
+            e.preventDefault()
+            setDragOverFavs(false)
+            try {
+              const it = JSON.parse(
+                e.dataTransfer.getData('application/x-wowchecker-entry')
+              ) as SidebarEntry
+              if (!favIds.has(`${it.region}/${it.realm}/${it.name}`)) toggleFavorite(asFavorite(it))
+            } catch {
+              /* not our payload */
+            }
+          }}
+          className={`rounded-md transition-colors ${dragOverFavs ? 'bg-gold-400/10 outline-1 outline-dashed outline-gold-400/50' : ''}`}
+        >
+          <h4 className="px-3 font-display text-[10px] font-semibold tracking-[0.2em] text-zinc-600 uppercase">
+            Favorites
+          </h4>
+          {entryList(favorites, 'Star a player (or drag a recent here) to pin them.', 'fav')}
+        </div>
         <h4 className="mt-4 px-3 font-display text-[10px] font-semibold tracking-[0.2em] text-zinc-600 uppercase">
           Recent
         </h4>
-        {entryList(recents, 'No searches yet.')}
+        {entryList(recentsShown, favorites.length ? 'Non-favorite searches appear here.' : 'No searches yet.', 'recent')}
       </div>
     </aside>
   )

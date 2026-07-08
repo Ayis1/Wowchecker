@@ -7,9 +7,10 @@ import { LogsTab } from './components/tabs/LogsTab'
 import { TrendsTab } from './components/tabs/TrendsTab'
 import { HistoryTab } from './components/tabs/HistoryTab'
 import { StatsTab } from './components/tabs/StatsTab'
-import { NotesTab } from './components/tabs/NotesTab'
+import { CommentsTab } from './components/tabs/CommentsTab'
 import { CompareView } from './components/CompareView'
 import { ImportView } from './components/ImportView'
+import { SettingsView } from './components/SettingsView'
 import { ErrorBox } from './components/ui'
 import { useRecentSearches } from './hooks/queries'
 import { useAnalysis } from './hooks/useAnalysis'
@@ -20,11 +21,11 @@ const TABS = [
   'Trends',
   'History',
   'Statistics',
-  'Notes'
+  'Comments'
 ] as const
-type Tab = (typeof TABS)[number]
+export type Tab = (typeof TABS)[number]
 
-export type ViewMode = 'player' | 'compare' | 'import'
+export type ViewMode = 'player' | 'compare' | 'import' | 'settings'
 
 function Welcome(): React.JSX.Element {
   return (
@@ -66,7 +67,7 @@ export default function App(): React.JSX.Element {
     return () => window.removeEventListener('hashchange', onHash)
   }, [])
 
-  const { character, rio, ranking } = useAnalysis(charKey)
+  const { character, rio, ranking, tags } = useAnalysis(charKey)
   const { addRecent } = useRecentSearches()
 
   // record successful lookups
@@ -83,8 +84,8 @@ export default function App(): React.JSX.Element {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [character.data])
 
-  const select = (key: CharacterKey): void => {
-    setTab('Mythic+')
+  const select = (key: CharacterKey, atTab: Tab = 'Mythic+'): void => {
+    setTab(atTab)
     setMode('player')
     setCharKey(key)
   }
@@ -101,6 +102,8 @@ export default function App(): React.JSX.Element {
             setPending={setComparePending}
             onOpenProfile={select}
           />
+        ) : mode === 'settings' ? (
+          <SettingsView />
         ) : mode === 'import' ? (
           <ImportView
             onCompare={(keys, pending) => {
@@ -123,6 +126,7 @@ export default function App(): React.JSX.Element {
               rio={rio.data}
               loading={character.isLoading}
               recommendation={charKey ? ranking : null}
+              tags={tags}
             />
             {/* tabs */}
             <nav className="flex gap-1 border-b border-line bg-ink-900 px-6">
@@ -147,7 +151,7 @@ export default function App(): React.JSX.Element {
               {tab === 'Trends' && <TrendsTab charKey={charKey} />}
               {tab === 'History' && <HistoryTab charKey={charKey} />}
               {tab === 'Statistics' && <StatsTab charKey={charKey} />}
-              {tab === 'Notes' && <NotesTab charKey={charKey} />}
+              {tab === 'Comments' && <CommentsTab charKey={charKey} />}
             </div>
           </>
         )}

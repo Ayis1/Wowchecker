@@ -113,6 +113,12 @@ const FACTORS: FactorSpec[] = [
   }
 ]
 
+/** Factor labels keyed by weight — for weight editors outside a computed ranking. */
+export const FACTOR_LABELS = Object.fromEntries(FACTORS.map((f) => [f.key, f.label])) as Record<
+  keyof RankingWeights,
+  string
+>
+
 /**
  * Weighted 0–100 recommendation. Factors without data are excluded and the
  * remaining weights renormalized; dataCoverage reports how much of the

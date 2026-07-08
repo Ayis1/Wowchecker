@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import type { CharacterKey } from '@shared/types'
 import { parseColorText } from '@shared/wow'
-import { weeklyBuckets } from '@shared/analysis/trends'
+import { parseTrend, weeklyBuckets } from '@shared/analysis/trends'
 import { fmtRelative } from '../../format'
 import { useAnalysis } from '../../hooks/useAnalysis'
 import { ParseTimelineChart, SeasonScoreChart, WeeklyKeysChart } from '../charts'
@@ -44,7 +44,7 @@ function ChipGroup<T>({
 }
 
 export function TrendsTab({ charKey }: { charKey: CharacterKey }): React.JSX.Element {
-  const { rio, timeline, trend, metrics, visibleRuns, reliability } = useAnalysis(charKey)
+  const { rio, timeline, metrics, visibleRuns, reliability } = useAnalysis(charKey)
 
   const [frame, setFrame] = useState<Timeframe>('season')
   const [minLevel, setMinLevel] = useState<number | null>(null)
@@ -74,6 +74,10 @@ export function TrendsTab({ charKey }: { charKey: CharacterKey }): React.JSX.Ele
   const weeks = frame === '2w' ? 2 : frame === '1m' ? 5 : frame === 'season' ? 10 : 26
   const buckets = useMemo(() => weeklyBuckets(filteredRuns, weeks), [filteredRuns, weeks])
   const filtered = cutoff != null || minLevel != null
+
+  // summary cards follow the SAME filters as the charts — never season-wide
+  // numbers next to a filtered chart
+  const trend = useMemo(() => parseTrend(filteredPoints), [filteredPoints])
 
   const inactive =
     reliability?.lastRunAt != null &&
@@ -113,6 +117,7 @@ export function TrendsTab({ charKey }: { charKey: CharacterKey }): React.JSX.Ele
       <div className="rise rise-1 grid grid-cols-4 gap-3">
         <Stat
           label="Parse Trend"
+          help="Warcraft Logs parses (percentile vs the same key level) split into earlier two-thirds and recent third; the delta is recent average minus earlier average. Follows the filters above."
           value={
             trend ? (
               <span className={trend.delta >= 3 ? 'text-emerald-400' : trend.delta <= -3 ? 'text-red-400' : 'text-zinc-300'}>
@@ -123,10 +128,11 @@ export function TrendsTab({ charKey }: { charKey: CharacterKey }): React.JSX.Ele
               '—'
             )
           }
-          sub="recent vs earlier percentile"
+          sub={trend || !filtered ? 'recent vs earlier percentile' : 'needs 4+ runs in filter'}
         />
         <Stat
           label="Average Parse"
+          help="Mean of every logged Warcraft Logs parse in the current filter. Each parse is the percentile among players who ran the dungeon at the SAME key level, as on the WCL character page."
           value={
             trend ? (
               <span style={{ color: parseColorText(trend.overallAvg) }}>{trend.overallAvg.toFixed(0)}</span>
@@ -134,15 +140,23 @@ export function TrendsTab({ charKey }: { charKey: CharacterKey }): React.JSX.Ele
               '—'
             )
           }
-          sub={trend ? `${trend.count} logged fights` : 'no logged fights'}
+          sub={
+            trend
+              ? `${trend.count} logged fights${filtered ? ' in filter' : ''}`
+              : filtered
+                ? 'needs 4+ runs in filter'
+                : 'no logged fights'
+          }
         />
         <Stat
           label="Consistency"
+          help="Standard deviation of the filtered parses — how much performance swings run to run. Lower is steadier."
           value={trend ? `±${trend.consistency.toFixed(1)}` : '—'}
           sub="std deviation (lower = steadier)"
         />
         <Stat
           label="Last Logged"
+          help="Start time of the most recent fight in the filtered Warcraft Logs history. Unlogged keys are invisible here."
           value={trend?.lastLoggedAt ? fmtRelative(trend.lastLoggedAt) : '—'}
           sub="most recent WCL upload"
         />

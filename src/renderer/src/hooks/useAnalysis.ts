@@ -6,6 +6,7 @@ import { computeReliability, mergeVisibleRuns } from '@shared/analysis/reliabili
 import { parseTrend } from '@shared/analysis/trends'
 import { computeRanking } from '@shared/analysis/ranking'
 import { generateSummary } from '@shared/analysis/summary'
+import { playerTags } from '@shared/analysis/tags'
 import {
   useCharacter,
   useCurrentZones,
@@ -96,8 +97,20 @@ export function useAnalysis(charKey: CharacterKey | null) {
           ranking
         })
       : null
-    return { reliability, abandon, trend, score, wclMedian, ranking, summary }
+    const tags = playerTags({ reliability, abandon, trend })
+    return { reliability, abandon, trend, score, wclMedian, ranking, summary, tags }
   }, [visibleRuns, keyRuns.data, timeline.data, rio.data, raidRankings.data, mplusRankings.data, weights, character.data, metrics.label])
+
+  // true while ANY data source is still on its first load — ranking/summary
+  // numbers keep shifting until this settles
+  const settling =
+    character.isLoading ||
+    rio.isLoading ||
+    zones.isLoading ||
+    raidRankings.isLoading ||
+    mplusRankings.isLoading ||
+    timeline.isLoading ||
+    keyRuns.isLoading
 
   return {
     character,
@@ -111,6 +124,7 @@ export function useAnalysis(charKey: CharacterKey | null) {
     visibleRuns,
     weights,
     saveWeights,
+    settling,
     ...analysis
   }
 }

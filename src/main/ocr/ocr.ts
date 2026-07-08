@@ -7,15 +7,25 @@ import { getStore } from '../cache/db'
 let workerPromise: ReturnType<typeof createWorker> | null = null
 let cacheDir = '.'
 
-/** Where the language files (~25MB for eng+rus) are cached (set to Electron userData at boot). */
+/** Where the language files (~40MB for the full set) are cached (set to Electron userData at boot). */
 export function setOcrCacheDir(dir: string): void {
   cacheDir = dir
 }
 
+/**
+ * eng alone can't produce æ ø å ä ö ü ß é ñ … glyphs — EMEA names came out as
+ * garbage. WoW names only allow Latin-1 letters, so this set covers them:
+ * spa (ñáíóú), nor (æøå), swe (åäö), deu (äöüß), fra (éèêçàâîôû), por (ãõ),
+ * rus (Cyrillic). Verified on emea-sample.tmp.png (probe angle 10): all 8 names
+ * detected; residual misses only strip diacritics to the base ASCII letter
+ * (Ångstrøm→Angstrom), which the raider.io search still resolves — dan was
+ * excluded because it introduced WRONG letters (ñ→fi), which nothing recovers.
+ */
+const OCR_LANGS = ['eng', 'spa', 'nor', 'swe', 'deu', 'fra', 'por', 'rus']
+
 async function getWorker() {
   if (!workerPromise) {
-    // rus alongside eng so Cyrillic applicant names survive OCR
-    workerPromise = createWorker(['eng', 'rus'], 1, {
+    workerPromise = createWorker(OCR_LANGS, 1, {
       cacheMethod: 'readWrite',
       cachePath: cacheDir
     })
@@ -87,8 +97,8 @@ export async function parseScreenshot(dataUrl: string): Promise<OcrResult> {
   const base64 = dataUrl.replace(/^data:image\/\w+;base64,/, '')
   const buffer = Buffer.from(base64, 'base64')
   const hash = createHash('sha256').update(buffer).digest('hex').slice(0, 24)
-  // v3 pipeline (header-anchored column crop, upscale, rus); key by scale so tuning invalidates
-  return getStore().cached(`ocr3:s${UPSCALE}:${hash}`, 30 * 86_400, async () => {
+  // v4 pipeline (v3 + EMEA language coverage); key by scale so tuning invalidates
+  return getStore().cached(`ocr4:s${UPSCALE}:${hash}`, 30 * 86_400, async () => {
     const worker = await getWorker()
     const full = await worker.recognize(buffer, {}, { blocks: true, text: true })
     const fallback = (): OcrResult => ({

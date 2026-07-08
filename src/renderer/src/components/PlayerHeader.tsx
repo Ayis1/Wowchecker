@@ -1,7 +1,10 @@
+import { useState } from 'react'
 import type { CharacterKey, CharacterSummary, RankingResult, RioProfile } from '@shared/types'
+import type { PlayerTag } from '@shared/analysis/tags'
 import { CLASS_COLORS, scoreColor } from '@shared/wow'
 import { fmtRelative, capitalize } from '../format'
-import { useBlacklist, useFavorites } from '../hooks/queries'
+import { playerId, useBlacklist, useFavorites } from '../hooks/queries'
+import { QuickComment } from './QuickComment'
 import { Skeleton } from './ui'
 
 export function PlayerHeader({
@@ -9,16 +12,19 @@ export function PlayerHeader({
   character,
   rio,
   loading,
-  recommendation
+  recommendation,
+  tags = []
 }: {
   charKey: CharacterKey
   character: CharacterSummary | undefined
   rio: RioProfile | undefined
   loading: boolean
   recommendation: RankingResult | null
+  tags?: PlayerTag[]
 }): React.JSX.Element {
   const { favorites, toggleFavorite } = useFavorites()
   const { toggleBlacklisted, isListed } = useBlacklist()
+  const [quickComment, setQuickComment] = useState(false)
 
   if (loading || !character) {
     return (
@@ -50,7 +56,7 @@ export function PlayerHeader({
 
   return (
     <div
-      className={`relative flex items-center gap-4 overflow-hidden border-b bg-ink-900 px-6 py-4 ${
+      className={`relative z-10 flex items-center gap-4 border-b bg-ink-900 px-6 py-4 ${
         listed ? 'border-red-500/40' : 'border-line'
       }`}
     >
@@ -80,12 +86,12 @@ export function PlayerHeader({
         <div>
           <div className="flex items-baseline gap-2.5">
             <h1
-              className="font-display text-[26px] font-bold leading-none tracking-wide"
+              className="selectable font-display text-[26px] font-bold leading-none tracking-wide"
               style={{ color: classColor }}
             >
               {character.name}
             </h1>
-            <span className="text-[13px] text-zinc-500">
+            <span className="selectable text-[13px] text-zinc-500">
               {character.realmName} · {charKey.region.toUpperCase()}
             </span>
             <button
@@ -105,23 +111,36 @@ export function PlayerHeader({
             >
               {isFav ? '★' : '☆'}
             </button>
-            <button
-              onClick={() =>
-                toggleBlacklisted({
-                  ...charKey,
-                  displayName: character.name,
-                  realmName: character.realmName,
-                  className: character.className,
-                  addedAt: Date.now()
-                })
-              }
-              title={listed ? 'Remove from blacklist' : 'Blacklist this player'}
-              className={`translate-y-[-1px] text-[15px] leading-none transition-colors ${
-                listed ? 'text-red-400' : 'text-zinc-600 hover:text-red-400/70'
-              }`}
-            >
-              ⛔
-            </button>
+            <span className="relative">
+              <button
+                onClick={(e) => {
+                  if (e.shiftKey) {
+                    setQuickComment(true)
+                    return
+                  }
+                  toggleBlacklisted({
+                    ...charKey,
+                    displayName: character.name,
+                    realmName: character.realmName,
+                    className: character.className,
+                    addedAt: Date.now()
+                  })
+                }}
+                title={`${listed ? 'Remove from blacklist' : 'Blacklist this player'} · shift+click to comment`}
+                className={`translate-y-[-1px] text-[15px] leading-none transition-colors ${
+                  listed ? 'text-red-400' : 'text-zinc-600 hover:text-red-400/70'
+                }`}
+              >
+                ⛔
+              </button>
+              {quickComment && (
+                <QuickComment
+                  playerId={playerId(charKey)}
+                  playerName={character.name}
+                  onClose={() => setQuickComment(false)}
+                />
+              )}
+            </span>
             {listed && (
               <span className="rounded border border-red-500/40 bg-red-500/10 px-1.5 py-px font-display text-[9.5px] font-bold tracking-[0.14em] text-red-400 uppercase">
                 Blacklisted
@@ -144,6 +163,23 @@ export function PlayerHeader({
               last seen {fmtRelative(character.lastLoginTimestamp)}
             </span>
           </div>
+          {tags.length > 0 && (
+            <div className="mt-2 flex flex-wrap items-center gap-1.5">
+              {tags.map((t) => (
+                <span
+                  key={t.label}
+                  title={t.detail}
+                  className={`inline-flex cursor-default items-center rounded border px-1.5 py-px font-display text-[9.5px] font-semibold tracking-[0.1em] uppercase ${
+                    t.tone === 'good'
+                      ? 'border-emerald-500/25 bg-emerald-500/10 text-emerald-400'
+                      : 'border-red-500/25 bg-red-500/10 text-red-400'
+                  }`}
+                >
+                  {t.label}
+                </span>
+              ))}
+            </div>
+          )}
         </div>
       </div>
 

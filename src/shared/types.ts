@@ -140,6 +140,7 @@ export interface WclZoneRankings {
 
 export interface WclRankTimelinePoint {
   startTime: number // epoch ms of the fight
+  /** bracket parse: percentile within the run's key level (matches WCL character page) */
   rankPercent: number
   amount: number
   spec: string | null
@@ -147,6 +148,9 @@ export interface WclRankTimelinePoint {
   encounterName: string
   /** keystone level of the run (WCL bracketData); null for raid parses */
   keystoneLevel: number | null
+  /** WCL report the parse came from — enables deep links to the log */
+  reportCode: string | null
+  fightId: number | null
 }
 
 export interface WclRecentReport {
@@ -223,10 +227,10 @@ export interface RankingWeights {
 }
 
 export const DEFAULT_WEIGHTS: RankingWeights = {
-  mythicPlusScore: 25,
-  highestTimedKey: 15,
+  mythicPlusScore: 35,
+  highestTimedKey: 10,
   recentActivity: 15,
-  abandonRate: 15,
+  abandonRate: 10,
   averageKeyLevel: 5,
   wclMedianParse: 15,
   parseConsistency: 5,
@@ -263,6 +267,14 @@ export interface FavoritePlayer extends CharacterKey {
   realmName: string
   className: string | null
   addedAt: number
+}
+
+/** One locally stored comment about a player (replaces free-form notes). */
+export interface PlayerComment {
+  id: string
+  playerId: string // region/realm/name
+  text: string
+  createdAt: number
 }
 
 /** Locally blacklisted player — rendered with a warning treatment everywhere. */

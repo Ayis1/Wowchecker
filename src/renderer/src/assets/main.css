@@ -51,6 +51,24 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
+/*
+ * Desktop-app text selection: chrome (labels, buttons, nav, stat tiles) is
+ * not selectable — Ctrl+A must not light up the whole UI. Real content opts
+ * back in via .selectable (names, comments, summaries, tables), and form
+ * fields always stay selectable.
+ */
+body {
+  -webkit-user-select: none;
+  user-select: none;
+}
+.selectable,
+.selectable *,
+input,
+textarea {
+  -webkit-user-select: text;
+  user-select: text;
+}
+
 ::selection {
   background: rgba(232, 182, 74, 0.28);
 }

@@ -1,31 +1,27 @@
-import { useEffect, useState } from 'react'
-import type { CharacterKey, RankingWeights } from '@shared/types'
-import { DEFAULT_WEIGHTS } from '@shared/types'
+import type { CharacterKey } from '@shared/types'
 import { useAnalysis } from '../../hooks/useAnalysis'
+import { AbandonedRunsCard } from '../AbandonedRunsCard'
 import { Card, Skeleton } from '../ui'
 
 const scoreTone = (v: number): string =>
   v >= 75 ? '#34d399' : v >= 50 ? '#e8b64a' : v >= 25 ? '#fb923c' : '#f87171'
 
 export function StatsTab({ charKey }: { charKey: CharacterKey }): React.JSX.Element {
-  const { character, ranking, summary, weights, saveWeights } = useAnalysis(charKey)
-  const [draft, setDraft] = useState<RankingWeights | null>(null)
-
-  useEffect(() => {
-    if (weights) setDraft(weights)
-  }, [weights])
+  const { character, ranking, summary, abandon, keyRuns } = useAnalysis(charKey)
 
   if (character.isLoading || !ranking)
     return <Skeleton className="h-40" />
 
-  const dirty = draft && weights && JSON.stringify(draft) !== JSON.stringify(weights)
-
   return (
     <div className="space-y-3">
       {/* generated summary */}
-      <Card title="Player Summary" className="rise rise-1">
+      <Card
+        title="Player Summary"
+        help="Sentences generated deterministically from the numbers on this profile (Raider.IO runs, Warcraft Logs parses, reconstructed key runs) — every claim traces to a metric shown in the app."
+        className="rise rise-1"
+      >
         {summary ? (
-          <ul className="space-y-1.5">
+          <ul className="selectable space-y-1.5">
             {summary.map((line, i) => (
               <li key={i} className="flex gap-2.5 text-[13px] leading-relaxed text-zinc-300">
                 <span className="mt-[7px] h-1 w-1 shrink-0 rounded-full bg-gold-400/70" />
@@ -44,6 +40,7 @@ export function StatsTab({ charKey }: { charKey: CharacterKey }): React.JSX.Elem
       {/* ranking breakdown */}
       <Card
         title="Recommendation Breakdown"
+        help="Each factor is normalized to 0–100, multiplied by its weight (Settings view) and summed. Factors without data are skipped and the remaining weights renormalized — data coverage shows how much weight was actually backed by data."
         className="rise rise-2"
         aside={
           <span className="font-mono text-[10.5px] text-zinc-500">
@@ -92,59 +89,18 @@ export function StatsTab({ charKey }: { charKey: CharacterKey }): React.JSX.Elem
             ))}
           </div>
         </div>
-      </Card>
-
-      {/* weights */}
-      <Card
-        title="Ranking Weights"
-        className="rise rise-3"
-        aside={
-          <div className="flex gap-2">
-            <button
-              onClick={() => setDraft(DEFAULT_WEIGHTS)}
-              className="text-[10.5px] text-zinc-500 hover:text-zinc-300"
-            >
-              Reset defaults
-            </button>
-            <button
-              onClick={() => draft && saveWeights(draft)}
-              disabled={!dirty}
-              className="rounded bg-gold-400 px-2.5 py-1 font-display text-[10px] font-bold tracking-[0.14em] text-ink-950 uppercase disabled:bg-ink-700 disabled:text-zinc-600"
-            >
-              Save
-            </button>
-          </div>
-        }
-      >
-        {!draft ? (
-          <Skeleton className="h-24" />
-        ) : (
-          <div className="grid grid-cols-2 gap-x-8 gap-y-3">
-            {ranking.factors.map((f) => (
-              <label key={f.key} className="flex items-center gap-3 text-[12px]">
-                <span className="w-36 shrink-0 text-zinc-400">{f.label}</span>
-                <input
-                  type="range"
-                  min={0}
-                  max={40}
-                  value={draft[f.key]}
-                  onChange={(e) =>
-                    setDraft({ ...draft, [f.key]: Number(e.target.value) })
-                  }
-                  className="h-1 flex-1 cursor-pointer appearance-none rounded-full bg-white/10 accent-[#e8b64a]"
-                />
-                <span className="w-6 text-right font-mono text-[11px] text-zinc-400">
-                  {draft[f.key]}
-                </span>
-              </label>
-            ))}
-          </div>
-        )}
         <p className="mt-3 text-[10.5px] text-zinc-600">
-          Weights apply to every profile and to applicant ranking. Factors without data are
-          skipped and the remaining weights renormalized.
+          Factor weights are configured app-wide in the Settings view (sidebar).
         </p>
       </Card>
+
+      {/* abandoned-run analysis (WCL-logged keys only) */}
+      <AbandonedRunsCard
+        abandon={abandon}
+        loading={keyRuns.isLoading}
+        error={keyRuns.error}
+        className="rise rise-3"
+      />
     </div>
   )
 }

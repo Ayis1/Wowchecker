@@ -31,7 +31,7 @@ export function HistoryTab({ charKey }: { charKey: CharacterKey }): React.JSX.El
                 <th className="pb-2 text-right">Score</th>
               </tr>
             </thead>
-            <tbody className="text-[12.5px]">
+            <tbody className="selectable text-[12.5px]">
               {visibleRuns.map((run, i) => (
                 <tr key={i} className="border-t border-line/60">
                   <td className="py-1.5 text-[11.5px] text-zinc-500">{fmtDateTime(run.completedAt)}</td>

@@ -7,6 +7,7 @@ import { computeReliability, mergeVisibleRuns } from '@shared/analysis/reliabili
 import { parseTrend, stddev, weeklyBuckets } from '@shared/analysis/trends'
 import { computeRanking } from '@shared/analysis/ranking'
 import { generateSummary } from '@shared/analysis/summary'
+import { playerTags } from '@shared/analysis/tags'
 
 const NOW = Date.UTC(2026, 6, 8) // Wed 2026-07-08
 
@@ -104,7 +105,9 @@ describe('dungeon parse stats', () => {
     spec: null,
     encounterId,
     encounterName: `Dungeon ${encounterId}`,
-    keystoneLevel: level
+    keystoneLevel: level,
+    reportCode: null,
+    fightId: null
   })
 
   it('levelParseStats: best/median at level, consistency within 2 levels', () => {
@@ -143,7 +146,9 @@ describe('parseTrend', () => {
     spec: null,
     encounterId: 1,
     encounterName: 'X',
-    keystoneLevel: null
+    keystoneLevel: null,
+    reportCode: null,
+    fightId: null
   })
   it('detects improvement between earlier and recent thirds', () => {
     const points = [pt(30, 50), pt(25, 52), pt(20, 55), pt(15, 53), pt(5, 80), pt(2, 85), pt(1, 90)]
@@ -223,6 +228,82 @@ describe('computeRanking', () => {
       DEFAULT_WEIGHTS
     )
     expect(clean.score).toBeGreaterThan(flaky.score)
+  })
+})
+
+describe('playerTags', () => {
+  const manyRuns = (upgrades: number): RioRun[] =>
+    Array.from({ length: 10 }, (_, i) => run((i + 1) * 0.5, 20, upgrades))
+
+  it('returns no tags without data', () => {
+    expect(playerTags({ reliability: null, abandon: null, trend: null }, NOW)).toEqual([])
+  })
+
+  it('tags reliable, active timers as good', () => {
+    const tags = playerTags(
+      { reliability: computeReliability(manyRuns(1), NOW), abandon: null, trend: null },
+      NOW
+    )
+    const labels = tags.map((t) => t.label)
+    expect(labels).toContain('Times keys')
+    expect(labels).toContain('Very active')
+    expect(tags.every((t) => t.tone === 'good')).toBe(true)
+  })
+
+  it('tags depleting and inactivity as bad', () => {
+    const stale = [run(20, 20, 0), ...Array.from({ length: 9 }, (_, i) => run(21 + i, 20, 0))]
+    const tags = playerTags(
+      { reliability: computeReliability(stale, NOW), abandon: null, trend: null },
+      NOW
+    )
+    const labels = tags.map((t) => t.label)
+    expect(labels).toContain('Depletes keys')
+    expect(labels).toContain('Inactive 2w+')
+  })
+
+  it('needs a minimum sample before judging abandonment', () => {
+    const keyRun = (completed: boolean): WclKeyRun => ({
+      reportCode: 'x',
+      dungeon: 'D',
+      encounterId: 1,
+      keystoneLevel: 20,
+      completed,
+      timed: completed ? true : null,
+      startTime: NOW
+    })
+    const few = playerTags(
+      { reliability: null, abandon: computeAbandonStats([keyRun(false), keyRun(false)]), trend: null },
+      NOW
+    )
+    expect(few).toEqual([])
+    const many = playerTags(
+      {
+        reliability: null,
+        abandon: computeAbandonStats([keyRun(false), keyRun(false), keyRun(true), keyRun(true), keyRun(true)]),
+        trend: null
+      },
+      NOW
+    )
+    expect(many.map((t) => t.label)).toContain('Abandons keys')
+  })
+
+  it('sorts good tags before bad ones', () => {
+    const pts: WclRankTimelinePoint[] = Array.from({ length: 12 }, (_, i) => ({
+      startTime: NOW - (12 - i) * 86_400_000,
+      rankPercent: i < 8 ? 90 : 20, // high avg early, collapsing late → good + bad tags
+      amount: 1e6,
+      spec: null,
+      encounterId: 1,
+      encounterName: 'X',
+      keystoneLevel: 20,
+      reportCode: null,
+      fightId: null
+    }))
+    const tags = playerTags({ reliability: null, abandon: null, trend: parseTrend(pts) }, NOW)
+    expect(tags.length).toBeGreaterThan(1)
+    const firstBad = tags.findIndex((t) => t.tone === 'bad')
+    const lastGood = tags.map((t) => t.tone).lastIndexOf('good')
+    expect(firstBad === -1 || firstBad > lastGood).toBe(true)
   })
 })
 

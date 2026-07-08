@@ -144,19 +144,40 @@ export function useBlacklist() {
   }
 }
 
-export function useNote(id: string | null) {
+/** Comment-style notes: post/delete individually, newest first. */
+export function useComments(id: string | null) {
   const qc = useQueryClient()
   const query = useQuery({
-    queryKey: ['note', id],
-    queryFn: () => api.getNote(id!),
+    queryKey: ['comments', id],
+    queryFn: () => api.getComments(id!),
     enabled: !!id
   })
-  const save = useMutation({
-    mutationFn: ({ playerId: pid, text }: { playerId: string; text: string }) =>
-      api.setNote(pid, text),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['note', id] })
+  const invalidate = (): void => {
+    qc.invalidateQueries({ queryKey: ['comments', id] })
+    qc.invalidateQueries({ queryKey: ['commentedIds'] })
+  }
+  const add = useMutation({
+    mutationFn: (text: string) => api.addComment(id!, text),
+    onSuccess: invalidate
   })
-  return { note: query.data ?? '', saveNote: save.mutate, saving: save.isPending }
+  const remove = useMutation({
+    mutationFn: (commentId: string) => api.deleteComment(commentId),
+    onSuccess: invalidate
+  })
+  return {
+    comments: query.data ?? [],
+    loading: query.isLoading,
+    addComment: add.mutate,
+    adding: add.isPending,
+    deleteComment: remove.mutate
+  }
+}
+
+/** Which players have comments — drives the 💬 indicators. */
+export function useCommentedIds() {
+  const query = useQuery({ queryKey: ['commentedIds'], queryFn: api.getCommentedPlayerIds })
+  const ids = new Set(query.data ?? [])
+  return { hasComments: (k: CharacterKey) => ids.has(playerId(k)) }
 }
 
 export function useWeights() {

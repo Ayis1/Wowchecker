@@ -1,5 +1,6 @@
+import { randomUUID } from 'node:crypto'
 import { DatabaseSync } from 'node:sqlite'
-import type { BlacklistedPlayer, FavoritePlayer, RecentSearch } from '@shared/types'
+import type { BlacklistedPlayer, FavoritePlayer, PlayerComment, RecentSearch } from '@shared/types'
 
 /**
  * Local persistence: API response cache with TTL, favorites, recent searches,
@@ -39,10 +40,23 @@ export class Store {
         text TEXT NOT NULL,
         updated_at INTEGER NOT NULL
       );
+      CREATE TABLE IF NOT EXISTS comments (
+        id TEXT PRIMARY KEY,
+        player_id TEXT NOT NULL,
+        text TEXT NOT NULL,
+        created_at INTEGER NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS comments_player ON comments (player_id, created_at);
       CREATE TABLE IF NOT EXISTS settings (
         key TEXT PRIMARY KEY,
         value TEXT NOT NULL
       );
+    `)
+    // one-time migration: each legacy free-form note becomes the player's first comment
+    this.db.exec(`
+      INSERT OR IGNORE INTO comments (id, player_id, text, created_at)
+      SELECT 'note-' || id, id, text, updated_at FROM notes WHERE trim(text) != '';
+      DELETE FROM notes;
     `)
   }
 
@@ -139,25 +153,38 @@ export class Store {
     return rows.map((r) => JSON.parse(r.payload) as BlacklistedPlayer)
   }
 
-  // --- notes ---
-  getNote(playerId: string): string {
-    const row = this.db.prepare('SELECT text FROM notes WHERE id = ?').get(playerId) as
-      | { text: string }
-      | undefined
-    return row?.text ?? ''
+  // --- comments ---
+  getComments(playerId: string): PlayerComment[] {
+    const rows = this.db
+      .prepare('SELECT id, player_id, text, created_at FROM comments WHERE player_id = ? ORDER BY created_at DESC')
+      .all(playerId) as { id: string; player_id: string; text: string; created_at: number }[]
+    return rows.map((r) => ({ id: r.id, playerId: r.player_id, text: r.text, createdAt: r.created_at }))
   }
 
-  setNote(playerId: string, text: string): void {
-    if (!text.trim()) {
-      this.db.prepare('DELETE FROM notes WHERE id = ?').run(playerId)
-      return
+  addComment(playerId: string, text: string): PlayerComment | null {
+    if (!text.trim()) return null
+    const comment: PlayerComment = {
+      id: randomUUID(),
+      playerId,
+      text: text.trim(),
+      createdAt: Date.now()
     }
     this.db
-      .prepare(
-        'INSERT INTO notes (id, text, updated_at) VALUES (?, ?, ?) ' +
-          'ON CONFLICT(id) DO UPDATE SET text=excluded.text, updated_at=excluded.updated_at'
-      )
-      .run(playerId, text, Date.now())
+      .prepare('INSERT INTO comments (id, player_id, text, created_at) VALUES (?, ?, ?, ?)')
+      .run(comment.id, comment.playerId, comment.text, comment.createdAt)
+    return comment
+  }
+
+  deleteComment(commentId: string): void {
+    this.db.prepare('DELETE FROM comments WHERE id = ?').run(commentId)
+  }
+
+  /** playerIds that have at least one comment — cheap indicator lookup. */
+  commentedPlayerIds(): string[] {
+    const rows = this.db.prepare('SELECT DISTINCT player_id FROM comments').all() as {
+      player_id: string
+    }[]
+    return rows.map((r) => r.player_id)
   }
 
   // --- settings ---

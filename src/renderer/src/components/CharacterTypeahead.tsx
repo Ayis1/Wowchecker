@@ -127,11 +127,7 @@ export function CharacterTypeahead({
                   {r.name}
                 </span>
                 <span className="truncate text-[10.5px] text-zinc-500">{r.realmName}</span>
-                <span
-                  className={`ml-auto shrink-0 font-display text-[9px] font-semibold tracking-wider uppercase ${
-                    r.region === region ? 'text-zinc-600' : 'text-gold-500/80'
-                  }`}
-                >
+                <span className="ml-auto shrink-0 font-display text-[9px] font-semibold tracking-wider text-zinc-600 uppercase">
                   {r.region}
                 </span>
               </button>

@@ -4,10 +4,18 @@ import type { CharacterKey } from '@shared/types'
 import { CLASS_COLORS, scoreColor } from '@shared/wow'
 import { api } from '../api'
 import { fmtPct, fmtRelative } from '../format'
-import { playerId, useBlacklist, useRealms, useRecentSearches, useRegion } from '../hooks/queries'
+import {
+  playerId,
+  useBlacklist,
+  useCommentedIds,
+  useRealms,
+  useRecentSearches,
+  useRegion
+} from '../hooks/queries'
 import { useAnalysis } from '../hooks/useAnalysis'
 import { matchRealmSlug } from '../realmMatch'
 import { CharacterTypeahead } from './CharacterTypeahead'
+import { QuickComment } from './QuickComment'
 import { Card, EmptyState, ErrorBox, Skeleton } from './ui'
 
 const recTone = (v: number): string =>
@@ -17,22 +25,36 @@ function CompareColumn({
   charKey,
   rank,
   onRemove,
-  onOpen
+  onOpen,
+  onOpenComments
 }: {
   charKey: CharacterKey
   rank: number | null
   onRemove: () => void
   onOpen: () => void
+  onOpenComments: () => void
 }): React.JSX.Element {
-  const { character, ranking, reliability, abandon, score, trend, wclMedian } = useAnalysis(charKey)
+  const { character, ranking, reliability, abandon, score, trend, wclMedian, settling } =
+    useAnalysis(charKey)
   const { toggleBlacklisted, isListed } = useBlacklist()
+  const { hasComments } = useCommentedIds()
+  const [quickComment, setQuickComment] = useState(false)
   const listed = isListed(charKey)
 
-  if (character.isLoading)
+  // the recommendation number keeps moving while sources stream in — hold the
+  // card back until everything settled instead of showing a fluctuating score
+  if (character.isLoading || settling)
     return (
       <div className="w-64 shrink-0 space-y-2 rounded-lg border border-line bg-ink-850 p-4">
-        <Skeleton className="h-6 w-32" />
+        {character.data ? (
+          <div className="font-display text-lg font-bold leading-tight text-zinc-300">
+            {character.data.name}
+          </div>
+        ) : (
+          <Skeleton className="h-6 w-32" />
+        )}
         <Skeleton className="h-24" />
+        <p className="text-[10.5px] text-zinc-600">Crunching runs, logs and parses…</p>
       </div>
     )
   if (character.isError)
@@ -76,21 +98,43 @@ function CompareColumn({
           ) : (
             rank === 1 && <span title="Top pick" className="text-gold-400">♛</span>
           )}
-          <button
-            onClick={() =>
-              toggleBlacklisted({
-                ...charKey,
-                displayName: c.name,
-                realmName: c.realmName,
-                className: c.className,
-                addedAt: Date.now()
-              })
-            }
-            title={listed ? 'Remove from blacklist' : 'Blacklist this player'}
-            className={`text-[13px] leading-none ${listed ? 'text-red-400' : 'text-zinc-600 hover:text-red-400/70'}`}
-          >
-            ⛔
-          </button>
+          {hasComments(charKey) && (
+            <button
+              onClick={onOpenComments}
+              title="Has comments — open them"
+              className="text-[13px] leading-none text-gold-400/80 hover:text-gold-300"
+            >
+              💬
+            </button>
+          )}
+          <span className="relative">
+            <button
+              onClick={(e) => {
+                if (e.shiftKey) {
+                  setQuickComment(true)
+                  return
+                }
+                toggleBlacklisted({
+                  ...charKey,
+                  displayName: c.name,
+                  realmName: c.realmName,
+                  className: c.className,
+                  addedAt: Date.now()
+                })
+              }}
+              title={`${listed ? 'Remove from blacklist' : 'Blacklist this player'} · shift+click to comment`}
+              className={`text-[13px] leading-none ${listed ? 'text-red-400' : 'text-zinc-600 hover:text-red-400/70'}`}
+            >
+              ⛔
+            </button>
+            {quickComment && (
+              <QuickComment
+                playerId={playerId(charKey)}
+                playerName={c.name}
+                onClose={() => setQuickComment(false)}
+              />
+            )}
+          </span>
           <button onClick={onRemove} className="text-zinc-600 hover:text-red-400">✕</button>
         </div>
       </div>
@@ -274,18 +318,27 @@ export function CompareView({
   onOpenProfile
 }: {
   keys: CharacterKey[]
-  setKeys: (k: CharacterKey[]) => void
+  setKeys: React.Dispatch<React.SetStateAction<CharacterKey[]>>
   pending: string[]
-  setPending: (p: string[]) => void
-  onOpenProfile: (k: CharacterKey) => void
+  setPending: React.Dispatch<React.SetStateAction<string[]>>
+  onOpenProfile: (k: CharacterKey, atTab?: 'Comments') => void
 }): React.JSX.Element {
   const { recents } = useRecentSearches()
   // ranking scores reported by columns — we sort by stored order but crown the best via score map
   const [scores, setScores] = useState<Record<string, number>>({})
 
+  // functional update: rapid adds (e.g. clicking several recents) must not
+  // clobber each other via a stale `keys` closure
   const add = (k: CharacterKey): void => {
-    if (keys.some((x) => playerId(x) === playerId(k)) || keys.length >= 6) return
-    setKeys([...keys, k])
+    setKeys((prev) =>
+      prev.some((x) => playerId(x) === playerId(k)) || prev.length >= 6 ? prev : [...prev, k]
+    )
+  }
+
+  const clearAll = (): void => {
+    setKeys([])
+    setPending([])
+    setScores({})
   }
 
   const bestId = useMemo(() => {
@@ -296,7 +349,19 @@ export function CompareView({
 
   return (
     <div className="space-y-4 p-5">
-      <Card title="Add players to compare">
+      <Card
+        title="Add players to compare"
+        aside={
+          (keys.length > 0 || pending.length > 0) && (
+            <button
+              onClick={clearAll}
+              className="rounded border border-line-strong px-2 py-0.5 font-display text-[9.5px] font-semibold tracking-[0.14em] text-zinc-500 uppercase transition-colors hover:border-red-400/40 hover:text-red-400"
+            >
+              Clear all
+            </button>
+          )
+        }
+      >
         <div className="flex flex-wrap items-center gap-2">
           <div className="w-72">
             <CharacterTypeahead onSelect={add} placeholder="Search character…" inputClassName="h-8" />
@@ -326,8 +391,9 @@ export function CompareView({
               <CompareColumn
                 charKey={k}
                 rank={bestId === playerId(k) && keys.length > 1 ? 1 : null}
-                onRemove={() => setKeys(keys.filter((x) => playerId(x) !== playerId(k)))}
+                onRemove={() => setKeys((prev) => prev.filter((x) => playerId(x) !== playerId(k)))}
                 onOpen={() => onOpenProfile(k)}
+                onOpenComments={() => onOpenProfile(k, 'Comments')}
               />
             </ScoreReporter>
           ))}
@@ -336,10 +402,10 @@ export function CompareView({
               key={name}
               name={name}
               onResolve={(k) => {
-                setPending(pending.filter((n) => n !== name))
-                if (!keys.some((x) => playerId(x) === playerId(k))) setKeys([...keys, k])
+                setPending((prev) => prev.filter((n) => n !== name))
+                add(k)
               }}
-              onRemove={() => setPending(pending.filter((n) => n !== name))}
+              onRemove={() => setPending((prev) => prev.filter((n) => n !== name))}
             />
           ))}
         </div>
@@ -358,8 +424,9 @@ function ScoreReporter({
   onScore: (score: number) => void
   children: React.ReactNode
 }): React.JSX.Element {
-  const { ranking } = useAnalysis(charKey)
-  const score = ranking && ranking.dataCoverage > 0 ? ranking.score : null
+  const { ranking, settling } = useAnalysis(charKey)
+  // only report settled scores — a half-loaded ranking must not steal the crown
+  const score = !settling && ranking && ranking.dataCoverage > 0 ? ranking.score : null
   useEffect(() => {
     if (score != null) onScore(score)
     // eslint-disable-next-line react-hooks/exhaustive-deps

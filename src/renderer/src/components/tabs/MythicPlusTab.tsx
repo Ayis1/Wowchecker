@@ -14,8 +14,48 @@ function RunBadge({ run }: { run: RioRun }): React.JSX.Element {
 
 const normName = (s: string): string => s.toLowerCase().replace(/[^a-z0-9]/g, '')
 
+const logUrl = (p: WclRankTimelinePoint): string | null =>
+  p.reportCode
+    ? `https://www.warcraftlogs.com/reports/${p.reportCode}${p.fightId != null ? `#fight=${p.fightId}` : ''}`
+    : null
+
+/** Best-parse point at a key level — the run the "Best Parse" cell shows. */
+function bestPointAt(pts: WclRankTimelinePoint[], level: number): WclRankTimelinePoint | null {
+  const at = pts.filter((x) => x.keystoneLevel === level)
+  return at.length ? at.reduce((a, b) => (b.rankPercent > a.rankPercent ? b : a)) : null
+}
+
+/** Match a raider.io run to its logged WCL fight: same dungeon+level, closest in time. */
+function matchRunPoint(pts: WclRankTimelinePoint[], run: RioRun): WclRankTimelinePoint | null {
+  const t = new Date(run.completedAt).getTime()
+  let best: WclRankTimelinePoint | null = null
+  let bestDt = 3 * 3_600_000 // fight start and rio completion must be within 3h
+  for (const p of pts) {
+    if (p.keystoneLevel !== run.mythicLevel) continue
+    const dt = Math.abs(p.startTime - t)
+    if (dt < bestDt) {
+      best = p
+      bestDt = dt
+    }
+  }
+  return best
+}
+
+/** Row that opens a WCL log in the browser when one could be identified. */
+function LogRow({ url, children }: { url: string | null; children: React.ReactNode }): React.JSX.Element {
+  return (
+    <tr
+      className={`border-t border-line/60 ${url ? 'cursor-pointer transition-colors hover:bg-white/[0.04]' : ''}`}
+      title={url ? 'Open this run on Warcraft Logs' : undefined}
+      onClick={url ? () => window.open(url, '_blank') : undefined}
+    >
+      {children}
+    </tr>
+  )
+}
+
 export function MythicPlusTab({ charKey }: { charKey: CharacterKey }): React.JSX.Element {
-  const { rio, timeline, abandon, reliability } = useAnalysis(charKey)
+  const { rio, timeline, abandon, reliability, keyRuns } = useAnalysis(charKey)
 
   // M+ timeline points grouped per dungeon for the scouting table join
   const parsesByDungeon = useMemo(() => {
@@ -55,6 +95,7 @@ export function MythicPlusTab({ charKey }: { charKey: CharacterKey }): React.JSX
       <div className="rise rise-1 grid grid-cols-5 gap-3">
         <Stat
           label="Season Score"
+          help="Current-season Mythic+ score from the Raider.IO public API, refreshed on profile open."
           value={Math.round(score)}
           color={scoreColor(score)}
           sub={
@@ -65,17 +106,20 @@ export function MythicPlusTab({ charKey }: { charKey: CharacterKey }): React.JSX
         />
         <Stat
           label="Highest Timed"
+          help="Highest key completed within the timer among the runs Raider.IO exposes (best/recent/weekly lists) — the real record can be higher if not visible there."
           value={reliability?.highestTimedLevel ? `+${reliability.highestTimedLevel}` : '—'}
           sub="within timer"
         />
         <Stat
           label="Keys This Week"
+          help="Count of this week's highest runs reported by Raider.IO. Only the runs its API exposes — real totals can be higher."
           value={weekly}
           sub={`last week: ${prevWeekly}`}
         />
         <Stat
           label="Abandon Rate"
-          value={abandon ? fmtPct(abandon.abandonRate) : '—'}
+          help="Keystone runs reconstructed from recent Warcraft Logs reports: a key whose report never reaches a completion for that dungeon+level counts as abandoned. Only logged runs can be judged — a log cut short looks identical to a group giving up."
+          value={keyRuns.isLoading ? <Skeleton className="h-6 w-14" /> : abandon ? fmtPct(abandon.abandonRate) : '—'}
           color={
             abandon
               ? abandon.abandonRate <= 0.1
@@ -85,10 +129,17 @@ export function MythicPlusTab({ charKey }: { charKey: CharacterKey }): React.JSX
                   : '#f87171'
               : undefined
           }
-          sub={abandon ? `${abandon.abandoned}/${abandon.totalRuns} logged keys` : 'needs logged runs'}
+          sub={
+            keyRuns.isLoading
+              ? 'scanning logs…'
+              : abandon
+                ? `${abandon.abandoned}/${abandon.totalRuns} logged keys`
+                : 'needs logged runs'
+          }
         />
         <Stat
           label="Avg Key Level"
+          help="Average key level across all runs visible via the Raider.IO API (best, recent and weekly lists merged, duplicates removed)."
           value={reliability ? reliability.averageKeyLevel.toFixed(1) : '—'}
           sub={reliability ? `last run ${fmtRelative(reliability.lastRunAt)}` : undefined}
         />
@@ -97,10 +148,11 @@ export function MythicPlusTab({ charKey }: { charKey: CharacterKey }): React.JSX
       {/* per-dungeon scouting table: raider.io best runs joined to WCL parses */}
       <Card
         title="Per-Dungeon Scouting Table"
+        help="Raider.IO best run per dungeon, joined with Warcraft Logs parses at that same key level (exactly like the WCL character page — percentile vs other players in the same bracket). Consistency averages all parses within 2 levels below. Click a row to open the best-parse log."
         className="rise rise-2"
         aside={
           <span className="text-[10.5px] text-zinc-600">
-            parses from Warcraft Logs at the best-run key level · consistency = avg within 2 levels
+            whole-dungeon parses vs the same key level, as on WCL · consistency = avg within 2 levels
           </span>
         }
       >
@@ -119,7 +171,7 @@ export function MythicPlusTab({ charKey }: { charKey: CharacterKey }): React.JSX
                 <th className="pb-2 text-right">Consistency</th>
               </tr>
             </thead>
-            <tbody className="text-[12.5px]">
+            <tbody className="selectable text-[12.5px]">
               {bestByDungeon.map((run) => {
                 const pts = parsesByDungeon.get(normName(run.dungeon))
                 let stats = pts ? levelParseStats(pts, run.mythicLevel) : null
@@ -127,14 +179,19 @@ export function MythicPlusTab({ charKey }: { charKey: CharacterKey }): React.JSX
                   stats = levelParseStats(pts, Math.max(...pts.map((p) => p.keystoneLevel!)))
                 }
                 const offLevel = stats != null && stats.level !== run.mythicLevel
+                const bestPoint = stats && pts ? bestPointAt(pts, stats.level) : null
+                const url = bestPoint ? logUrl(bestPoint) : null
                 const pct = (v: number): React.JSX.Element => (
                   <span className="font-mono font-semibold" style={{ color: parseColorText(v) }}>
                     {v >= 99.95 ? '100' : v.toFixed(0)}
                   </span>
                 )
                 return (
-                  <tr key={run.dungeon} className="border-t border-line/60">
-                    <td className="py-2 text-zinc-300">{run.dungeon}</td>
+                  <LogRow key={run.dungeon} url={url}>
+                    <td className="py-2 text-zinc-300">
+                      {run.dungeon}
+                      {url && <span className="ml-1.5 text-[10px] text-zinc-600">↗</span>}
+                    </td>
                     <td
                       className="py-2 text-right font-display text-[15px] font-bold"
                       style={{ color: isTimed(run) ? scoreColor(score) : '#71717a' }}
@@ -157,7 +214,7 @@ export function MythicPlusTab({ charKey }: { charKey: CharacterKey }): React.JSX
                     <td className="py-2 text-right">
                       {stats ? pct(stats.consistency) : <span className="text-zinc-600">—</span>}
                     </td>
-                  </tr>
+                  </LogRow>
                 )
               })}
             </tbody>
@@ -165,27 +222,36 @@ export function MythicPlusTab({ charKey }: { charKey: CharacterKey }): React.JSX
         )}
       </Card>
 
-      <div className="grid grid-cols-5 gap-3">
-        {/* recent runs */}
-        <Card title="Recent Runs" className="rise rise-3 col-span-3">
-          {p.recentRuns.length === 0 ? (
-            <EmptyState title="No recent runs visible" />
-          ) : (
-            <table className="w-full">
-              <thead>
-                <tr className="text-left font-display text-[9.5px] font-semibold tracking-[0.16em] text-zinc-600 uppercase">
-                  <th className="pb-2">Dungeon</th>
-                  <th className="pb-2 text-right">Key</th>
-                  <th className="pb-2 text-center">Result</th>
-                  <th className="pb-2 text-right">Time</th>
-                  <th className="pb-2 text-right">Score</th>
-                  <th className="pb-2 text-right">When</th>
-                </tr>
-              </thead>
-              <tbody className="text-[12.5px]">
-                {p.recentRuns.map((run, i) => (
-                  <tr key={i} className="border-t border-line/60">
-                    <td className="py-1.5 text-zinc-300">{run.dungeon}</td>
+      {/* recent runs */}
+      <Card
+        title="Recent Runs"
+        help="Most recent runs from the Raider.IO API. Rows with ↗ were matched to a Warcraft Logs report (same dungeon, level and time) — click to open the log."
+        className="rise rise-3"
+      >
+        {p.recentRuns.length === 0 ? (
+          <EmptyState title="No recent runs visible" />
+        ) : (
+          <table className="w-full">
+            <thead>
+              <tr className="text-left font-display text-[9.5px] font-semibold tracking-[0.16em] text-zinc-600 uppercase">
+                <th className="pb-2">Dungeon</th>
+                <th className="pb-2 text-right">Key</th>
+                <th className="pb-2 text-center">Result</th>
+                <th className="pb-2 text-right">Time</th>
+                <th className="pb-2 text-right">Score</th>
+                <th className="pb-2 text-right">When</th>
+              </tr>
+            </thead>
+            <tbody className="selectable text-[12.5px]">
+              {p.recentRuns.map((run, i) => {
+                const point = matchRunPoint(parsesByDungeon.get(normName(run.dungeon)) ?? [], run)
+                const url = point ? logUrl(point) : null
+                return (
+                  <LogRow key={i} url={url}>
+                    <td className="py-1.5 text-zinc-300">
+                      {run.dungeon}
+                      {url && <span className="ml-1.5 text-[10px] text-zinc-600">↗</span>}
+                    </td>
                     <td className="py-1.5 text-right font-mono font-semibold text-zinc-200">
                       +{run.mythicLevel}
                     </td>
@@ -201,80 +267,13 @@ export function MythicPlusTab({ charKey }: { charKey: CharacterKey }): React.JSX
                     <td className="py-1.5 text-right text-[11.5px] text-zinc-500">
                       {fmtRelative(run.completedAt)}
                     </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-        </Card>
-
-        {/* abandoned runs */}
-        <Card
-          title="Abandoned Runs"
-          className="rise rise-4 col-span-2"
-          aside={
-            abandon && (
-              <span className="font-mono text-[10px] text-zinc-600">
-                n={abandon.totalRuns} logged
-              </span>
-            )
-          }
-        >
-          {!abandon ? (
-            <EmptyState
-              title="No logged keys found"
-              hint="Abandonment can only be measured for runs uploaded to Warcraft Logs."
-            />
-          ) : (
-            <div className="space-y-3">
-              <div>
-                <div className="mb-1 flex justify-between text-[11.5px]">
-                  <span className="text-zinc-400">Finished vs abandoned</span>
-                  <span className="font-mono text-zinc-300">
-                    {abandon.completed} finished · {abandon.abandoned} abandoned
-                  </span>
-                </div>
-                <div className="flex h-2 overflow-hidden rounded-full bg-white/5">
-                  <div
-                    className="bg-emerald-400/80"
-                    style={{ width: `${(1 - abandon.abandonRate) * 100}%` }}
-                  />
-                  <div
-                    className="bg-red-400/60"
-                    style={{ width: `${abandon.abandonRate * 100}%` }}
-                  />
-                </div>
-              </div>
-              <div className="space-y-1">
-                {abandon.byLevel.slice(0, 5).map((lv) => (
-                  <div key={lv.level} className="flex items-center gap-2 text-[11.5px]">
-                    <span className="w-9 shrink-0 font-mono text-zinc-400">+{lv.level}</span>
-                    <div className="flex h-1.5 min-w-0 flex-1 overflow-hidden rounded-full bg-white/5">
-                      <div
-                        className="bg-red-400/70"
-                        style={{ width: `${(lv.abandoned / lv.total) * 100}%` }}
-                      />
-                    </div>
-                    <span className="w-24 shrink-0 text-right font-mono text-[10.5px] text-zinc-500">
-                      {lv.abandoned}/{lv.total} abandoned
-                    </span>
-                  </div>
-                ))}
-              </div>
-              {abandon.lastAbandonedAt && (
-                <div className="text-[11.5px] text-zinc-500">
-                  Last abandoned key {fmtRelative(abandon.lastAbandonedAt)}
-                </div>
-              )}
-              <p className="text-[10.5px] leading-relaxed text-zinc-600">
-                A key counts as abandoned when its Warcraft Logs report never reaches a completion
-                for that dungeon and level. Only logged runs can be judged — unlogged keys are
-                invisible, and a log cut short looks identical to a group giving up.
-              </p>
-            </div>
-          )}
-        </Card>
-      </div>
+                  </LogRow>
+                )
+              })}
+            </tbody>
+          </table>
+        )}
+      </Card>
 
     </div>
   )

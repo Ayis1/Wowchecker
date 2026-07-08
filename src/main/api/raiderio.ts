@@ -117,9 +117,10 @@ export async function searchCharacters(
         faction: m.data.faction ?? null
       }))
   })
-  // Preferred region first, everything else after (still selectable).
+  // Region-strict: with a region selected, cross-region matches are dropped
+  // entirely — the typeahead and import resolution must never suggest them.
   if (!region) return all
-  return [...all.filter((c) => c.region === region), ...all.filter((c) => c.region !== region)]
+  return all.filter((c) => c.region === region)
 }
 
 export async function getRioProfile(key: CharacterKey): Promise<RioProfile> {
