@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import type { CharacterKey } from '@shared/types'
-import { CLASS_COLORS, scoreColor } from '@shared/wow'
+import { CLASS_COLORS, parseColorText, scoreColor } from '@shared/wow'
 import { api } from '../api'
 import { fmtPct, fmtRelative } from '../format'
 import {
@@ -16,6 +16,7 @@ import { useAnalysis } from '../hooks/useAnalysis'
 import { matchRealmSlug } from '../realmMatch'
 import { CharacterTypeahead } from './CharacterTypeahead'
 import { QuickComment } from './QuickComment'
+import { Button, Input } from './kit'
 import { Card, EmptyState, ErrorBox, Skeleton } from './ui'
 
 const recTone = (v: number): string =>
@@ -34,7 +35,7 @@ function CompareColumn({
   onOpen: () => void
   onOpenComments: () => void
 }): React.JSX.Element {
-  const { character, ranking, reliability, abandon, score, trend, wclMedian, settling } =
+  const { character, ranking, reliability, abandon, score, trend, wclMedian, bestParseAvg, settling } =
     useAnalysis(charKey)
   const { toggleBlacklisted, isListed } = useBlacklist()
   const { hasComments } = useCommentedIds()
@@ -139,14 +140,33 @@ function CompareColumn({
         </div>
       </div>
 
-      <div className="mt-3 flex items-baseline gap-2">
-        <span
-          className="font-display text-[40px] font-bold leading-none"
-          style={{ color: ranking ? recTone(ranking.score) : '#71717a' }}
-        >
-          {ranking?.score ?? '—'}
-        </span>
-        <span className="text-[10px] tracking-wide text-zinc-600 uppercase">recommendation</span>
+      <div className="mt-3 flex items-end justify-between gap-3">
+        <div className="flex items-baseline gap-2">
+          <span
+            className="font-display text-[40px] font-bold leading-none"
+            style={{ color: ranking ? recTone(ranking.score) : '#71717a' }}
+          >
+            {ranking?.score ?? '—'}
+          </span>
+          <span className="text-[10px] tracking-wide text-zinc-600 uppercase">
+            recommendation
+          </span>
+        </div>
+        <div className="text-right" title="Mean of each dungeon's best parse at its peak logged key level">
+          <div
+            className="font-display text-[26px] font-bold leading-none"
+            style={{
+              color: bestParseAvg != null ? parseColorText(bestParseAvg) : '#71717a',
+              textShadow:
+                bestParseAvg != null ? `0 0 18px ${parseColorText(bestParseAvg)}55` : undefined
+            }}
+          >
+            {bestParseAvg != null ? bestParseAvg.toFixed(0) : '—'}
+          </div>
+          <div className="mt-0.5 text-[9.5px] tracking-wide text-zinc-600 uppercase">
+            avg best parse
+          </div>
+        </div>
       </div>
 
       <dl className="mt-3 space-y-1.5 text-[12px]">
@@ -270,16 +290,16 @@ function PendingCard({
             </div>
             <div className="flex flex-wrap gap-1.5">
               {matches.slice(0, 6).map((m) => (
-                <button
+                <Button
                   key={m.realmSlug}
+                  variant="chip"
                   onClick={() =>
                     onResolve({ region, realm: m.realmSlug, name: m.name.toLowerCase() })
                   }
-                  className="rounded border border-line-strong bg-white/[0.03] px-2 py-1 text-[11.5px] hover:border-gold-400/40"
                   style={{ color: m.className ? CLASS_COLORS[m.className] : '#d4d4d8' }}
                 >
                   {m.realmName}
-                </button>
+                </Button>
               ))}
             </div>
           </>
@@ -289,21 +309,22 @@ function PendingCard({
           </div>
         )}
         <div className="flex gap-1.5">
-          <input
+          <Input
             value={realmText}
             onChange={(e) => setRealmText(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && submitRealm()}
             placeholder="Realm…"
-            spellCheck={false}
-            className="h-7 min-w-0 flex-1 rounded border border-line-strong bg-ink-800 px-2 text-[12px] outline-none focus:border-gold-400/60"
+            className="h-7 min-w-0 flex-1"
           />
-          <button
+          <Button
+            variant="primary"
+            size="sm"
             onClick={submitRealm}
             disabled={!matchRealmSlug(realms, realmText)}
-            className="h-7 rounded bg-gold-400 px-2.5 font-display text-[9.5px] font-bold tracking-[0.14em] text-ink-950 uppercase disabled:bg-ink-700 disabled:text-zinc-600"
+            className="h-7"
           >
             Use
-          </button>
+          </Button>
         </div>
       </div>
     </div>
@@ -353,12 +374,9 @@ export function CompareView({
         title="Add players to compare"
         aside={
           (keys.length > 0 || pending.length > 0) && (
-            <button
-              onClick={clearAll}
-              className="rounded border border-line-strong px-2 py-0.5 font-display text-[9.5px] font-semibold tracking-[0.14em] text-zinc-500 uppercase transition-colors hover:border-red-400/40 hover:text-red-400"
-            >
+            <Button variant="danger" size="sm" onClick={clearAll}>
               Clear all
-            </button>
+            </Button>
           )
         }
       >
@@ -368,13 +386,9 @@ export function CompareView({
           </div>
           <span className="mx-2 text-[11px] text-zinc-600">or from recents:</span>
           {recents.slice(0, 6).map((r) => (
-            <button
-              key={playerId(r)}
-              onClick={() => add(r)}
-              className="rounded border border-line-strong bg-white/[0.03] px-2 py-1 text-[11.5px] text-zinc-300 hover:border-gold-400/40"
-            >
+            <Button key={playerId(r)} variant="chip" onClick={() => add(r)}>
               {r.displayName}
-            </button>
+            </Button>
           ))}
         </div>
       </Card>

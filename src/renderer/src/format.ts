@@ -38,4 +38,8 @@ export function fmtDateTime(input: number | string): string {
 
 export const fmtPct = (v: number, digits = 0): string => `${(v * 100).toFixed(digits)}%`
 
+/** Compact metric amounts: 1234567 → "1.23M", 45600 → "45.6K". */
+export const fmtAmount = (v: number): string =>
+  v >= 1e6 ? `${(v / 1e6).toFixed(2)}M` : v >= 1e3 ? `${(v / 1e3).toFixed(1)}K` : v.toFixed(0)
+
 export const capitalize = (s: string): string => (s ? s[0].toUpperCase() + s.slice(1) : s)

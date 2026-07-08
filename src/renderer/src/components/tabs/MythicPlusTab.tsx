@@ -2,10 +2,23 @@ import { useMemo } from 'react'
 import type { CharacterKey, RioRun, WclRankTimelinePoint } from '@shared/types'
 import { parseColorText, scoreColor } from '@shared/wow'
 import { isTimed } from '@shared/analysis/reliability'
+import type { LevelParseStats } from '@shared/analysis/dungeons'
 import { levelParseStats } from '@shared/analysis/dungeons'
-import { fmtDuration, fmtPct, fmtRelative } from '../../format'
+import { capitalize, fmtDuration, fmtPct, fmtRelative } from '../../format'
 import { useAnalysis } from '../../hooks/useAnalysis'
-import { Badge, Card, EmptyState, ErrorBox, Skeleton, Stat } from '../ui'
+import { useFightStats } from '../../hooks/queries'
+import {
+  Badge,
+  Card,
+  EmptyState,
+  ErrorBox,
+  Skeleton,
+  SortTh,
+  Stat,
+  StatRowSkeleton,
+  TableCardSkeleton,
+  useTableSort
+} from '../ui'
 
 function RunBadge({ run }: { run: RioRun }): React.JSX.Element {
   if (isTimed(run)) return <Badge tone="good">+{run.numKeystoneUpgrades} timed</Badge>
@@ -54,6 +67,16 @@ function LogRow({ url, children }: { url: string | null; children: React.ReactNo
   )
 }
 
+interface ScoutRow {
+  run: RioRun
+  stats: LevelParseStats | null
+  offLevel: boolean
+  bestPoint: WclRankTimelinePoint | null
+  url: string | null
+  /** deaths/interrupts in the linked best-parse fight, once loaded */
+  fight: { deaths: number; interrupts: number } | null
+}
+
 export function MythicPlusTab({ charKey }: { charKey: CharacterKey }): React.JSX.Element {
   const { rio, timeline, abandon, reliability, keyRuns } = useAnalysis(charKey)
 
@@ -70,12 +93,66 @@ export function MythicPlusTab({ charKey }: { charKey: CharacterKey }): React.JSX
     return map
   }, [timeline.data])
 
+  // scouting rows: rio best run per dungeon ⋈ WCL parses at that key level
+  const baseRows = useMemo(() => {
+    const best = [...(rio.data?.bestRuns ?? [])].sort((a, b) => b.mythicLevel - a.mythicLevel)
+    return best.map((run) => {
+      const pts = parsesByDungeon.get(normName(run.dungeon))
+      let stats = pts ? levelParseStats(pts, run.mythicLevel) : null
+      if (!stats && pts?.length) {
+        stats = levelParseStats(pts, Math.max(...pts.map((p) => p.keystoneLevel!)))
+      }
+      const offLevel = stats != null && stats.level !== run.mythicLevel
+      const bestPoint = stats && pts ? bestPointAt(pts, stats.level) : null
+      return { run, stats, offLevel, bestPoint, url: bestPoint ? logUrl(bestPoint) : null }
+    })
+  }, [rio.data, parsesByDungeon])
+
+  // deaths/interrupts for exactly the fights the rows link to
+  const rowFights = useMemo(
+    () =>
+      baseRows
+        .filter((r) => r.bestPoint?.reportCode && r.bestPoint.fightId != null)
+        .map((r) => ({ reportCode: r.bestPoint!.reportCode!, fightId: r.bestPoint!.fightId! })),
+    [baseRows]
+  )
+  const fightStats = useFightStats(rowFights.length ? charKey : null, rowFights)
+  const scoutRows = useMemo<ScoutRow[]>(() => {
+    const m = new Map<string, { deaths: number; interrupts: number }>()
+    for (const s of fightStats.data ?? [])
+      m.set(`${s.reportCode}:${s.fightId}`, { deaths: s.deaths, interrupts: s.interrupts })
+    return baseRows.map((r) => ({
+      ...r,
+      fight: r.bestPoint ? (m.get(`${r.bestPoint.reportCode}:${r.bestPoint.fightId}`) ?? null) : null
+    }))
+  }, [baseRows, fightStats.data])
+
+  const scoutSort = useTableSort(scoutRows, {
+    dungeon: (r) => r.run.dungeon,
+    key: (r) => r.run.mythicLevel,
+    result: (r) => (isTimed(r.run) ? r.run.numKeystoneUpgrades : -1),
+    best: (r) => r.stats?.best,
+    consistency: (r) => r.stats?.consistency,
+    deaths: (r) => r.fight?.deaths,
+    interrupts: (r) => r.fight?.interrupts
+  })
+
+  const recentRuns = rio.data?.recentRuns ?? []
+  const recentSort = useTableSort(recentRuns, {
+    dungeon: (r) => r.dungeon,
+    key: (r) => r.mythicLevel,
+    result: (r) => (isTimed(r) ? r.numKeystoneUpgrades : -1),
+    time: (r) => r.clearTimeMs,
+    score: (r) => r.score,
+    when: (r) => new Date(r.completedAt).getTime()
+  })
+
   if (rio.isLoading)
     return (
-      <div className="grid grid-cols-4 gap-3">
-        {Array.from({ length: 8 }).map((_, i) => (
-          <Skeleton key={i} className="h-24" />
-        ))}
+      <div className="space-y-3">
+        <StatRowSkeleton count={5} />
+        <TableCardSkeleton rows={8} />
+        <TableCardSkeleton rows={6} />
       </div>
     )
   if (rio.isError) return <ErrorBox error={rio.error} />
@@ -86,8 +163,36 @@ export function MythicPlusTab({ charKey }: { charKey: CharacterKey }): React.JSX
   const weekly = p.weeklyHighestRuns.length
   const prevWeekly = p.previousWeeklyHighestRuns.length
 
-  // Best per dungeon: primary bestRuns list already holds best per dungeon
-  const bestByDungeon = [...p.bestRuns].sort((a, b) => b.mythicLevel - a.mythicLevel)
+  const pct = (v: number): React.JSX.Element => (
+    <span className="font-mono font-semibold" style={{ color: parseColorText(v) }}>
+      {v >= 99.95 ? '100' : v.toFixed(0)}
+    </span>
+  )
+  const fightCell = (r: ScoutRow, field: 'deaths' | 'interrupts'): React.ReactNode => {
+    if (!r.bestPoint) return <span className="text-zinc-600">—</span>
+    if (!r.fight)
+      return fightStats.isLoading ? (
+        <Skeleton className="ml-auto h-3.5 w-6" />
+      ) : (
+        <span className="text-zinc-600">—</span>
+      )
+    const v = r.fight[field]
+    const color =
+      field === 'deaths'
+        ? v === 0
+          ? '#34d399'
+          : v <= 2
+            ? '#e8b64a'
+            : '#f87171'
+        : v === 0
+          ? '#71717a'
+          : '#d4d4d8'
+    return (
+      <span className="font-mono font-semibold" style={{ color }}>
+        {v}
+      </span>
+    )
+  }
 
   return (
     <div className="space-y-3">
@@ -101,7 +206,9 @@ export function MythicPlusTab({ charKey }: { charKey: CharacterKey }): React.JSX
           sub={
             p.scoresBySeason[1] && p.scoresBySeason[1].scores.all > 0
               ? `prev season: ${Math.round(p.scoresBySeason[1].scores.all)}`
-              : undefined
+              : p.scoresBySeason[0]
+                ? capitalize(p.scoresBySeason[0].season.replace(/^season-/, '').replace(/-/g, ' '))
+                : 'no prior season data'
           }
         />
         <Stat
@@ -148,44 +255,32 @@ export function MythicPlusTab({ charKey }: { charKey: CharacterKey }): React.JSX
       {/* per-dungeon scouting table: raider.io best runs joined to WCL parses */}
       <Card
         title="Per-Dungeon Scouting Table"
-        help="Raider.IO best run per dungeon, joined with Warcraft Logs parses at that same key level (exactly like the WCL character page — percentile vs other players in the same bracket). Consistency averages all parses within 2 levels below. Click a row to open the best-parse log."
+        help="Raider.IO best run per dungeon, joined with Warcraft Logs parses at that same key level (exactly like the WCL character page — percentile vs other players in the same bracket). Consistency averages all parses within 2 levels below. Deaths and Interrupts count the character's own in the linked best-parse log. Click a row to open it."
         className="rise rise-2"
         aside={
           <span className="text-[10.5px] text-zinc-600">
-            whole-dungeon parses vs the same key level, as on WCL · consistency = avg within 2 levels
+            parses vs the same key level, as on WCL · deaths/kicks from the linked log
           </span>
         }
       >
-        {bestByDungeon.length === 0 ? (
+        {scoutRows.length === 0 ? (
           <EmptyState title="No runs recorded this season" />
         ) : (
           <table className="w-full">
             <thead>
               <tr className="text-left font-display text-[9.5px] font-semibold tracking-[0.16em] text-zinc-600 uppercase">
-                <th className="pb-2">Dungeon</th>
-                <th className="pb-2 text-right">Best Key</th>
-                <th className="pb-2 text-center">Result</th>
-                <th className="pb-2 text-right">Time</th>
-                <th className="pb-2 text-right">Best Parse</th>
-                <th className="pb-2 text-right">Median Parse</th>
-                <th className="pb-2 text-right">Consistency</th>
+                <SortTh label="Dungeon" k="dungeon" sort={scoutSort.sort} onSort={scoutSort.toggle} align="left" />
+                <SortTh label="Best Key" k="key" sort={scoutSort.sort} onSort={scoutSort.toggle} />
+                <SortTh label="Result" k="result" sort={scoutSort.sort} onSort={scoutSort.toggle} align="center" />
+                <SortTh label="Best Parse" k="best" sort={scoutSort.sort} onSort={scoutSort.toggle} />
+                <SortTh label="Consistency" k="consistency" sort={scoutSort.sort} onSort={scoutSort.toggle} />
+                <SortTh label="Deaths" k="deaths" sort={scoutSort.sort} onSort={scoutSort.toggle} />
+                <SortTh label="Interrupts" k="interrupts" sort={scoutSort.sort} onSort={scoutSort.toggle} />
               </tr>
             </thead>
             <tbody className="selectable text-[12.5px]">
-              {bestByDungeon.map((run) => {
-                const pts = parsesByDungeon.get(normName(run.dungeon))
-                let stats = pts ? levelParseStats(pts, run.mythicLevel) : null
-                if (!stats && pts?.length) {
-                  stats = levelParseStats(pts, Math.max(...pts.map((p) => p.keystoneLevel!)))
-                }
-                const offLevel = stats != null && stats.level !== run.mythicLevel
-                const bestPoint = stats && pts ? bestPointAt(pts, stats.level) : null
-                const url = bestPoint ? logUrl(bestPoint) : null
-                const pct = (v: number): React.JSX.Element => (
-                  <span className="font-mono font-semibold" style={{ color: parseColorText(v) }}>
-                    {v >= 99.95 ? '100' : v.toFixed(0)}
-                  </span>
-                )
+              {scoutSort.sorted.map((row) => {
+                const { run, stats, offLevel, url } = row
                 return (
                   <LogRow key={run.dungeon} url={url}>
                     <td className="py-2 text-zinc-300">
@@ -201,19 +296,15 @@ export function MythicPlusTab({ charKey }: { charKey: CharacterKey }): React.JSX
                     <td className="py-2 text-center">
                       <RunBadge run={run} />
                     </td>
-                    <td className="py-2 text-right font-mono text-[11.5px] text-zinc-500">
-                      {fmtDuration(run.clearTimeMs)} / {fmtDuration(run.parTimeMs)}
-                    </td>
                     <td className="py-2 text-right">
                       {stats ? pct(stats.best) : <span className="text-zinc-600">—</span>}
                       {offLevel && <span className="ml-1 text-[10px] text-zinc-600">@+{stats!.level}</span>}
                     </td>
                     <td className="py-2 text-right">
-                      {stats ? pct(stats.median) : <span className="text-zinc-600">—</span>}
-                    </td>
-                    <td className="py-2 text-right">
                       {stats ? pct(stats.consistency) : <span className="text-zinc-600">—</span>}
                     </td>
+                    <td className="py-2 text-right">{fightCell(row, 'deaths')}</td>
+                    <td className="py-2 text-right">{fightCell(row, 'interrupts')}</td>
                   </LogRow>
                 )
               })}
@@ -228,26 +319,26 @@ export function MythicPlusTab({ charKey }: { charKey: CharacterKey }): React.JSX
         help="Most recent runs from the Raider.IO API. Rows with ↗ were matched to a Warcraft Logs report (same dungeon, level and time) — click to open the log."
         className="rise rise-3"
       >
-        {p.recentRuns.length === 0 ? (
+        {recentRuns.length === 0 ? (
           <EmptyState title="No recent runs visible" />
         ) : (
           <table className="w-full">
             <thead>
               <tr className="text-left font-display text-[9.5px] font-semibold tracking-[0.16em] text-zinc-600 uppercase">
-                <th className="pb-2">Dungeon</th>
-                <th className="pb-2 text-right">Key</th>
-                <th className="pb-2 text-center">Result</th>
-                <th className="pb-2 text-right">Time</th>
-                <th className="pb-2 text-right">Score</th>
-                <th className="pb-2 text-right">When</th>
+                <SortTh label="Dungeon" k="dungeon" sort={recentSort.sort} onSort={recentSort.toggle} align="left" />
+                <SortTh label="Key" k="key" sort={recentSort.sort} onSort={recentSort.toggle} />
+                <SortTh label="Result" k="result" sort={recentSort.sort} onSort={recentSort.toggle} align="center" />
+                <SortTh label="Time" k="time" sort={recentSort.sort} onSort={recentSort.toggle} />
+                <SortTh label="Score" k="score" sort={recentSort.sort} onSort={recentSort.toggle} />
+                <SortTh label="When" k="when" sort={recentSort.sort} onSort={recentSort.toggle} />
               </tr>
             </thead>
             <tbody className="selectable text-[12.5px]">
-              {p.recentRuns.map((run, i) => {
+              {recentSort.sorted.map((run, i) => {
                 const point = matchRunPoint(parsesByDungeon.get(normName(run.dungeon)) ?? [], run)
                 const url = point ? logUrl(point) : null
                 return (
-                  <LogRow key={i} url={url}>
+                  <LogRow key={`${run.completedAt}-${i}`} url={url}>
                     <td className="py-1.5 text-zinc-300">
                       {run.dungeon}
                       {url && <span className="ml-1.5 text-[10px] text-zinc-600">↗</span>}

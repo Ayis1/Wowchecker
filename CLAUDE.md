@@ -33,6 +33,40 @@ OP.GG-style WoW Mythic+ scouting desktop app. Electron 43 + React 19 + TS + Tail
 
 ## Session log (newest first)
 
+- **2026-07-08 (10)**: Cleared the 6-task backlog. WCL cost per cold profile open
+  measured 66 pts via rateLimitData (keyRuns 26 > fightStats 17 > zoneRankings 11 >
+  timeline 10) → cut to ~54 cold / ~0 warm: zoneRankings dropped from profile open
+  (median + WCL-tab M+ stats come from the timeline; raid rankings lazy on raid
+  view), reports fetch deduped, and `cachedSince` serves WCL data past TTL for 3
+  days when rio shows no run since fetch (+2h upload grace). LIVE FACT: WCL
+  rankings endpoints (encounterRankings AND zoneRankings) had a real outage mid-
+  session returning `null` (no GraphQL error!) for chars with data — cache now
+  never extends empty payloads and keeps non-empty data when a refetch comes back
+  empty. Mekø interrupts=0 was a poisoned fightStats3 cache (zeros written between
+  the two parser fixes) → key bumped to fightStats4 + realm-suffix name matching.
+  Also: Compare "avg best parse" headline, deaths/kicks tags (healers never
+  kick-shamed), Season Score sub fallback, "?" tracking-normal fix (dx=0.00
+  measured), deep links switch mode to player. 36 tests green.
+- **2026-07-08 (9)**: Backlog triage only — 6 new tasks (WCL point-usage reduction
+  ~100/profile with named suspects, interrupts=0 for cross-realm/special-char names,
+  Compare avg-best-parse stat, deaths/interrupts tags, Season Score subtext, "?"
+  centering in Card titles). No app code changed.
+- **2026-07-08 (8)**: Cleared the whole 13-task backlog. Deaths/interrupts per
+  best-key fight via WCL report `table(dataType: Deaths|Interrupts)` — Interrupts
+  JSON nests per-player counts under ability-entry `details` (walk nested `entries`,
+  sum `details[].total`; top-level entries are NOT players). Per-fight 30-day cache
+  via new Store.cacheGet/cachePut (batch only misses in one aliased query). Two new
+  ranking factors + M+ score range setting (`app:scoreRange:*`). Shared
+  useTableSort/SortTh, HoverTip (tags + HelpTip unified), layout-true skeletons,
+  `-realm` typeahead filter, WCL rateLimitData checker in Settings, custom region
+  dropdown, kit adoption everywhere. Gotcha: renderer HMR after main-process edits
+  left blank views — always `location.reload()` before CDP-screenshot verification.
+  35 tests green; verified live on 3 profiles.
+- **2026-07-08 (7)**: Backlog triage only — 11 new user-reported tasks added to top of
+  TASKS.md (scouting-table overhaul w/ deaths+interrupts metrics, sortable tables
+  everywhere, M+ score range setting, Trends DPS tooltip fix, tag pop-in, skeleton
+  fidelity, `-realm` search filter, rate-limit checker, misc UI polish). No app code
+  changed.
 - **2026-07-08 (6)**: Backlog triage only — 16 user-reported tasks added to TASKS.md
   (correct WCL dungeon parses at key level marked CORE/top; Compare fixes, notes→
   comments, OCR EMEA coverage, weights→Settings, UI polish). No app code changed.

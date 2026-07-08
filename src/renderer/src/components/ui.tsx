@@ -1,25 +1,166 @@
+import { useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { ApiError } from '@shared/types'
 import { ApiFailure } from '../api'
 
 /**
- * Hoverable "?" explaining how a value is fetched and processed. Pure CSS —
- * no positioning library; keep `text` to a couple of sentences.
+ * Pure-CSS hover tooltip: wraps any trigger and shows `tip` below it. One
+ * bubble style for the whole app — "?" chips, tag badges, anything hoverable.
  */
-export function HelpTip({ text, align = 'center' }: { text: string; align?: 'center' | 'right' }): React.JSX.Element {
+export function HoverTip({
+  tip,
+  align = 'center',
+  children
+}: {
+  tip: string
+  align?: 'center' | 'right'
+  children: ReactNode
+}): React.JSX.Element {
   return (
     <span className="group/help relative inline-flex">
-      <span className="flex h-3.5 w-3.5 cursor-help items-center justify-center rounded-full border border-line-strong font-sans text-[9px] font-medium text-zinc-500 transition-colors group-hover/help:border-gold-400/50 group-hover/help:text-gold-300">
-        ?
-      </span>
+      {children}
       <span
         className={`pointer-events-none absolute top-full z-50 mt-1.5 w-72 rounded-md border border-line-strong bg-ink-850 p-2.5 text-left font-sans text-[11px] leading-relaxed font-normal tracking-normal normal-case text-zinc-300 normal-nums opacity-0 shadow-xl shadow-black/50 transition-opacity duration-100 group-hover/help:opacity-100 ${
           align === 'right' ? 'right-0' : 'left-1/2 -translate-x-1/2'
         }`}
       >
-        {text}
+        {tip}
       </span>
     </span>
+  )
+}
+
+/**
+ * Hoverable "?" explaining how a value is fetched and processed. Keep `text`
+ * to a couple of sentences.
+ */
+export function HelpTip({ text, align = 'center' }: { text: string; align?: 'center' | 'right' }): React.JSX.Element {
+  return (
+    <HoverTip tip={text} align={align}>
+      {/* pt-px + leading-none optically center the glyph; tracking-normal kills
+          inherited letter-spacing (Card titles use tracking-[0.14em], which adds
+          phantom space after the "?" and shoves it left of center) */}
+      <span className="flex h-3.5 w-3.5 cursor-help items-center justify-center rounded-full border border-line-strong pt-px font-sans text-[9px] font-medium leading-none tracking-normal text-zinc-500 transition-colors group-hover/help:border-gold-400/50 group-hover/help:text-gold-300">
+        ?
+      </span>
+    </HoverTip>
+  )
+}
+
+// ---------- sortable tables ----------
+
+export type SortDir = 'asc' | 'desc'
+export interface SortState<K extends string = string> {
+  key: K
+  dir: SortDir
+}
+
+/**
+ * Header-click sorting for data tables. `accessors` maps a column key to the
+ * sortable value of a row; null/undefined values always sort last. Clicking a
+ * new column starts descending (best first); clicking again flips it.
+ */
+export function useTableSort<Row, K extends string>(
+  rows: Row[],
+  accessors: Record<K, (r: Row) => number | string | null | undefined>,
+  initial: SortState<K> | null = null
+): { sorted: Row[]; sort: SortState<K> | null; toggle: (key: K) => void } {
+  const [sort, setSort] = useState<SortState<K> | null>(initial)
+  const sorted = useMemo(() => {
+    if (!sort) return rows
+    const acc = accessors[sort.key]
+    const mul = sort.dir === 'asc' ? 1 : -1
+    return [...rows].sort((a, b) => {
+      const va = acc(a)
+      const vb = acc(b)
+      if (va == null && vb == null) return 0
+      if (va == null) return 1
+      if (vb == null) return -1
+      if (typeof va === 'string' || typeof vb === 'string')
+        return String(va).localeCompare(String(vb)) * mul
+      return (va - vb) * mul
+    })
+    // accessors is a fresh literal each render; sorting a screenful of rows is cheap
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rows, sort])
+  const toggle = (key: K): void =>
+    setSort((s) => (s?.key === key ? { key, dir: s.dir === 'desc' ? 'asc' : 'desc' } : { key, dir: 'desc' }))
+  return { sorted, sort, toggle }
+}
+
+/** Clickable table header cell wired to useTableSort. */
+export function SortTh<K extends string>({
+  label,
+  k,
+  sort,
+  onSort,
+  align = 'right',
+  className = ''
+}: {
+  label: string
+  k: K
+  sort: SortState<K> | null
+  onSort: (key: K) => void
+  align?: 'left' | 'center' | 'right'
+  className?: string
+}): React.JSX.Element {
+  const active = sort?.key === k
+  const alignCls = align === 'left' ? 'text-left' : align === 'center' ? 'text-center' : 'text-right'
+  return (
+    <th className={`pb-2 ${alignCls} ${className}`}>
+      <button
+        onClick={() => onSort(k)}
+        title="Sort by this column"
+        className={`inline-flex items-baseline gap-1 uppercase transition-colors ${
+          active ? 'text-gold-300' : 'hover:text-zinc-400'
+        }`}
+      >
+        {label}
+        <span className={`text-[8px] ${active ? '' : 'opacity-0'}`}>
+          {active && sort!.dir === 'asc' ? '▲' : '▼'}
+        </span>
+      </button>
+    </th>
+  )
+}
+
+// ---------- skeletons that mirror the loaded layout ----------
+
+/** Skeleton for a row of Stat tiles — same grid the loaded stats use. */
+export function StatRowSkeleton({ count }: { count: number }): React.JSX.Element {
+  return (
+    <div className="grid gap-3" style={{ gridTemplateColumns: `repeat(${count}, minmax(0, 1fr))` }}>
+      {Array.from({ length: count }).map((_, i) => (
+        <div key={i} className="rounded-lg border border-line bg-ink-800 px-4 py-3">
+          <Skeleton className="h-2.5 w-20" />
+          <Skeleton className="mt-2 h-6 w-14" />
+          <Skeleton className="mt-1.5 h-2.5 w-24" />
+        </div>
+      ))}
+    </div>
+  )
+}
+
+/** Skeleton for a titled Card containing a table — header bar + row lines. */
+export function TableCardSkeleton({
+  rows = 6,
+  className = ''
+}: {
+  rows?: number
+  className?: string
+}): React.JSX.Element {
+  return (
+    <section className={`rounded-lg border border-line bg-ink-850/80 ${className}`}>
+      <header className="flex items-center border-b border-line px-4 py-2.5">
+        <Skeleton className="h-3 w-48" />
+      </header>
+      <div className="space-y-2.5 p-4">
+        <Skeleton className="h-2.5 w-full opacity-60" />
+        {Array.from({ length: rows }).map((_, i) => (
+          <Skeleton key={i} className="h-4 w-full" />
+        ))}
+      </div>
+    </section>
   )
 }
 

@@ -12,10 +12,10 @@ import {
   YAxis
 } from 'recharts'
 import type { RioSeasonScore, WclRankTimelinePoint } from '@shared/types'
-import { parseColor, scoreColor } from '@shared/wow'
+import { parseColor, parseColorText, scoreColor } from '@shared/wow'
 import type { WeekBucket } from '@shared/analysis/trends'
 import { rollingMean } from '@shared/analysis/trends'
-import { fmtDate } from '../format'
+import { fmtAmount, fmtDate } from '../format'
 
 const SURFACE = '#121216'
 const GRID = 'rgba(255,255,255,0.05)'
@@ -37,6 +37,53 @@ const axisProps = {
   axisLine: false as const
 }
 
+interface ParsePointDatum {
+  x: number
+  y: number
+  name: string
+  spec: string | null
+  level: number | null
+  amount: number
+  avg?: number
+}
+
+/**
+ * The y value is a PERCENTILE (rank vs the same key level), not a throughput
+ * number — the tooltip labels it as such and shows the run's actual
+ * whole-dungeon DPS/HPS separately so the two can't be confused.
+ */
+function ParseTooltip({
+  active,
+  payload,
+  metricLabel
+}: {
+  active?: boolean
+  payload?: { dataKey?: string | number; value?: number | string; payload?: ParsePointDatum }[]
+  metricLabel: string
+}): React.JSX.Element | null {
+  if (!active || !payload?.length) return null
+  const point = payload.find((p) => p.dataKey === 'y')?.payload
+  const avg = payload.find((p) => p.dataKey === 'avg')?.value
+  if (!point) return null
+  return (
+    <div style={tooltipWrapStyle}>
+      <div style={{ color: '#9a9aa3', marginBottom: 4 }}>
+        {fmtDate(point.x)} · {point.name}
+        {point.level != null ? ` +${point.level}` : ''}
+      </div>
+      <div style={{ color: parseColorText(point.y), fontWeight: 600 }}>
+        {point.y.toFixed(0)} percentile vs same key level
+      </div>
+      <div style={{ color: '#e7e7ea' }}>
+        {fmtAmount(point.amount)} {metricLabel} over the whole run
+      </div>
+      {avg != null && (
+        <div style={{ color: '#9a9aa3', marginTop: 2 }}>rolling avg {Number(avg).toFixed(1)}</div>
+      )}
+    </div>
+  )
+}
+
 /** Individual parse percents over time + rolling average line. */
 export function ParseTimelineChart({
   points,
@@ -45,7 +92,14 @@ export function ParseTimelineChart({
   points: WclRankTimelinePoint[]
   metricLabel: string
 }): React.JSX.Element {
-  const data = points.map((p) => ({ x: p.startTime, y: p.rankPercent, name: p.encounterName, spec: p.spec }))
+  const data: ParsePointDatum[] = points.map((p) => ({
+    x: p.startTime,
+    y: p.rankPercent,
+    name: p.encounterName,
+    spec: p.spec,
+    level: p.keystoneLevel,
+    amount: p.amount
+  }))
   const avg = rollingMean(
     data.map((d) => ({ x: d.x, y: d.y })),
     Math.max(5, Math.floor(data.length / 12))
@@ -65,17 +119,7 @@ export function ParseTimelineChart({
           minTickGap={48}
         />
         <YAxis {...axisProps} domain={[0, 100]} ticks={[0, 25, 50, 75, 95, 100]} />
-        <Tooltip
-          contentStyle={tooltipWrapStyle}
-          labelStyle={{ color: '#9a9aa3', marginBottom: 4 }}
-          itemStyle={{ color: '#e7e7ea', padding: 0 }}
-          labelFormatter={(t) => fmtDate(Number(t))}
-          formatter={(value, key, item) => {
-            if (key === 'avg') return [`${Number(value).toFixed(1)}`, 'rolling avg']
-            const payload = item?.payload as { name?: string } | undefined
-            return [`${Number(value).toFixed(0)} — ${payload?.name ?? ''}`, metricLabel]
-          }}
-        />
+        <Tooltip content={<ParseTooltip metricLabel={metricLabel} />} />
         <Scatter dataKey="y" isAnimationActive={false} shape={(props: { cx?: number; cy?: number; payload?: { y: number } }) => (
           <circle
             cx={props.cx}

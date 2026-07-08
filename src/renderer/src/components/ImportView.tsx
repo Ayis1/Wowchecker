@@ -6,6 +6,7 @@ import { CLASS_COLORS, scoreColor } from '@shared/wow'
 import { api, ApiFailure } from '../api'
 import { useRealms, useRegion } from '../hooks/queries'
 import { matchRealmSlug } from '../realmMatch'
+import { Button, Input } from './kit'
 import { Card, EmptyState, Skeleton } from './ui'
 
 interface Row extends OcrCandidate {
@@ -120,13 +121,9 @@ function AutoResolveCell({
       <span className="flex flex-wrap items-center gap-1.5 text-[11px] text-amber-400">
         {matches.length} realms match — pick:
         {matches.slice(0, 4).map((m) => (
-          <button
-            key={m.realmSlug}
-            onClick={() => onPickRealm(m.realmName)}
-            className="rounded border border-line-strong bg-white/[0.03] px-1.5 py-0.5 text-[11px] text-zinc-300 hover:border-gold-400/40"
-          >
+          <Button key={m.realmSlug} variant="chip" size="sm" onClick={() => onPickRealm(m.realmName)}>
             {m.realmName}
-          </button>
+          </Button>
         ))}
       </span>
     )
@@ -256,14 +253,14 @@ export function ImportView({
         <Card
           title={`Detected applicants (${rows.filter((r) => r.include).length})`}
           aside={
-            <button
+            <Button
+              variant="primary"
               onClick={() => onCompare(readyKeys, pendingNames)}
               disabled={readyKeys.length + pendingNames.length < 1}
-              className="rounded bg-gold-400 px-3 py-1 font-display text-[10px] font-bold tracking-[0.16em] text-ink-950 uppercase disabled:bg-ink-700 disabled:text-zinc-600"
             >
               Rank {readyKeys.length + pendingNames.length}
               {pendingNames.length > 0 && ` (${pendingNames.length} unresolved)`} →
-            </button>
+            </Button>
           }
         >
           {rows.length === 0 ? (
@@ -283,7 +280,7 @@ export function ImportView({
                       className="accent-[#e8b64a]"
                     />
                     <span className="w-36 truncate font-medium text-zinc-200">{row.name}</span>
-                    <input
+                    <Input
                       value={row.realmInput}
                       onChange={(e) => {
                         setRows(rows.map((r) => (r.id === row.id ? { ...r, realmInput: e.target.value } : r)))
@@ -294,8 +291,7 @@ export function ImportView({
                         })
                       }}
                       placeholder="realm…"
-                      spellCheck={false}
-                      className="h-7 w-40 rounded border border-line-strong bg-ink-800 px-2 text-[12px] outline-none focus:border-gold-400/60"
+                      className="h-7 w-40"
                     />
                     <div className="min-w-0 flex-1">
                       {row.include &&

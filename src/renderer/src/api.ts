@@ -74,6 +74,9 @@ export const api = {
     call<{ meta: WclCharacterMeta; reports: WclRecentReport[] }>('wcl:recentReports', key),
   getKeyRuns: (key: CharacterKey) =>
     call<import('@shared/types').WclKeyRun[]>('wcl:keyRuns', key),
+  getFightStats: (key: CharacterKey, fights: { reportCode: string; fightId: number }[]) =>
+    call<import('@shared/types').WclFightStats[]>('wcl:fightStats', key, fights),
+  getWclRateLimit: () => call<import('@shared/types').WclRateLimit>('wcl:rateLimit'),
 
   parseScreenshot: (dataUrl: string) =>
     call<{ candidates: import('@shared/ocr').OcrCandidate[]; rawText: string }>(
@@ -96,6 +99,8 @@ export const api = {
   getCommentedPlayerIds: () => call<string[]>('app:comments:playerIds'),
   getWeights: () => call<RankingWeights>('app:weights:get'),
   setWeights: (w: RankingWeights) => call<void>('app:weights:set', w),
+  getScoreRange: () => call<import('@shared/types').ScoreRange>('app:scoreRange:get'),
+  setScoreRange: (r: import('@shared/types').ScoreRange) => call<void>('app:scoreRange:set', r),
   getRegion: () => call<Region>('app:region:get'),
   setRegion: (r: Region) => call<void>('app:region:set', r)
 }

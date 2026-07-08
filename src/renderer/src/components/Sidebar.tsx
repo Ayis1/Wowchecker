@@ -6,6 +6,56 @@ import { useBlacklist, useFavorites, useRecentSearches, useRegion } from '../hoo
 
 const REGIONS: Region[] = ['eu', 'us', 'kr', 'tw']
 
+/**
+ * Custom region dropdown — a native <select> can't animate its chevron or
+ * control its padding. Chevron rotates while open; closes on blur/pick.
+ */
+function RegionSelect({
+  region,
+  setRegion
+}: {
+  region: Region
+  setRegion: (r: Region) => void
+}): React.JSX.Element {
+  const [open, setOpen] = useState(false)
+  return (
+    <div className="relative shrink-0">
+      <button
+        onClick={() => setOpen((o) => !o)}
+        onBlur={() => setTimeout(() => setOpen(false), 120)}
+        className="flex h-9 items-center gap-1.5 rounded-md border border-line-strong bg-ink-800 pr-2.5 pl-2.5 font-display text-[11px] text-zinc-300 uppercase outline-none focus:border-gold-400/60"
+      >
+        {region.toUpperCase()}
+        <span
+          className={`text-[8px] text-zinc-500 transition-transform duration-150 ${open ? 'rotate-180' : ''}`}
+        >
+          ▼
+        </span>
+      </button>
+      {open && (
+        <ul className="absolute z-30 mt-1 w-full min-w-full overflow-hidden rounded-md border border-line-strong bg-ink-750 py-1 shadow-xl shadow-black/50">
+          {REGIONS.map((r) => (
+            <li key={r}>
+              <button
+                onMouseDown={(e) => {
+                  e.preventDefault()
+                  setRegion(r)
+                  setOpen(false)
+                }}
+                className={`w-full px-2.5 py-1.5 text-left font-display text-[11px] uppercase transition-colors ${
+                  r === region ? 'bg-gold-400/15 text-gold-300' : 'text-zinc-400 hover:bg-white/[0.04] hover:text-zinc-200'
+                }`}
+              >
+                {r.toUpperCase()}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  )
+}
+
 interface SidebarEntry {
   region: Region
   realm: string
@@ -146,21 +196,12 @@ export function Sidebar({
       {/* search */}
       <div className="border-y border-line bg-ink-850/60 px-4 py-3.5">
         <div className="relative flex gap-1.5">
-          <select
-            value={region}
-            onChange={(e) => setRegion(e.target.value as Region)}
-            className="h-9 rounded-md border border-line-strong bg-ink-800 px-1.5 font-display text-[11px] text-zinc-300 uppercase outline-none focus:border-gold-400/60"
-          >
-            {REGIONS.map((r) => (
-              <option key={r} value={r}>
-                {r.toUpperCase()}
-              </option>
-            ))}
-          </select>
+          <RegionSelect region={region} setRegion={setRegion} />
           <CharacterTypeahead onSelect={onSelect} />
         </div>
         <p className="mt-2 text-[10px] leading-relaxed text-zinc-600">
-          Type at least two letters — matches from all realms appear as you type.
+          Type at least two letters — matches from all realms appear as you type. Add{' '}
+          <span className="text-zinc-400">-realm</span> to narrow (e.g. aa-ravencrest).
         </p>
       </div>
 

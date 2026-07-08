@@ -1,4 +1,5 @@
-import type { AbandonStats, ReliabilityStats } from '../types'
+import type { AbandonStats, ReliabilityStats, Role } from '../types'
+import type { BestKeyFightSummary } from './ranking'
 import type { ParseTrend } from './trends'
 
 export interface PlayerTag {
@@ -20,10 +21,14 @@ export function playerTags(
     reliability: ReliabilityStats | null
     abandon: AbandonStats | null
     trend: ParseTrend | null
+    /** deaths/interrupts over peak-key logs (optional — older callers) */
+    bestKeyFights?: BestKeyFightSummary | null
+    /** used to skip kick-shaming healers, who rarely hold interrupt duty */
+    role?: Role | null
   },
   now = Date.now()
 ): PlayerTag[] {
-  const { reliability, abandon, trend } = input
+  const { reliability, abandon, trend, bestKeyFights, role } = input
   const tags: PlayerTag[] = []
 
   if (reliability && reliability.sampleSize >= 8) {
@@ -108,6 +113,35 @@ export function playerTags(
         label: 'Streaky',
         tone: 'bad',
         detail: `Parse std deviation ±${trend.consistency.toFixed(1)} — big swings between runs`
+      })
+  }
+
+  // deaths/interrupts across the best-parse log of each dungeon's peak key
+  if (bestKeyFights && bestKeyFights.fights >= 5) {
+    const { fights, avgDeaths, avgInterrupts } = bestKeyFights
+    if (avgDeaths <= 0.5)
+      tags.push({
+        label: 'Rarely dies',
+        tone: 'good',
+        detail: `${avgDeaths.toFixed(1)} deaths per run across ${fights} peak-key logs`
+      })
+    else if (avgDeaths >= 1.75)
+      tags.push({
+        label: 'Dies a lot',
+        tone: 'bad',
+        detail: `${avgDeaths.toFixed(1)} deaths per run across ${fights} peak-key logs`
+      })
+    if (avgInterrupts >= 15)
+      tags.push({
+        label: 'Active kicker',
+        tone: 'good',
+        detail: `${avgInterrupts.toFixed(1)} interrupts per run across ${fights} peak-key logs`
+      })
+    else if (avgInterrupts < 3 && role !== 'healer')
+      tags.push({
+        label: 'Never kicks',
+        tone: 'bad',
+        detail: `Only ${avgInterrupts.toFixed(1)} interrupts per run across ${fights} peak-key logs`
       })
   }
 

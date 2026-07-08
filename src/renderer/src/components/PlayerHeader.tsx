@@ -5,7 +5,7 @@ import { CLASS_COLORS, scoreColor } from '@shared/wow'
 import { fmtRelative, capitalize } from '../format'
 import { playerId, useBlacklist, useFavorites } from '../hooks/queries'
 import { QuickComment } from './QuickComment'
-import { Skeleton } from './ui'
+import { HoverTip, Skeleton } from './ui'
 
 export function PlayerHeader({
   charKey,
@@ -13,7 +13,8 @@ export function PlayerHeader({
   rio,
   loading,
   recommendation,
-  tags = []
+  tags = [],
+  tagsSettling = false
 }: {
   charKey: CharacterKey
   character: CharacterSummary | undefined
@@ -21,6 +22,8 @@ export function PlayerHeader({
   loading: boolean
   recommendation: RankingResult | null
   tags?: PlayerTag[]
+  /** true while background sources are still loading — tags render as one batch once settled instead of popping in one by one */
+  tagsSettling?: boolean
 }): React.JSX.Element {
   const { favorites, toggleFavorite } = useFavorites()
   const { toggleBlacklisted, isListed } = useBlacklist()
@@ -163,22 +166,31 @@ export function PlayerHeader({
               last seen {fmtRelative(character.lastLoginTimestamp)}
             </span>
           </div>
-          {tags.length > 0 && (
-            <div className="mt-2 flex flex-wrap items-center gap-1.5">
-              {tags.map((t) => (
-                <span
-                  key={t.label}
-                  title={t.detail}
-                  className={`inline-flex cursor-default items-center rounded border px-1.5 py-px font-display text-[9.5px] font-semibold tracking-[0.1em] uppercase ${
-                    t.tone === 'good'
-                      ? 'border-emerald-500/25 bg-emerald-500/10 text-emerald-400'
-                      : 'border-red-500/25 bg-red-500/10 text-red-400'
-                  }`}
-                >
-                  {t.label}
-                </span>
+          {tagsSettling ? (
+            /* placeholder chips while sources load — real tags land as ONE batch */
+            <div className="mt-2 flex items-center gap-1.5">
+              {['w-16', 'w-20', 'w-14'].map((w, i) => (
+                <Skeleton key={i} className={`h-[18px] rounded ${w}`} />
               ))}
             </div>
+          ) : (
+            tags.length > 0 && (
+              <div className="rise mt-2 flex flex-wrap items-center gap-1.5">
+                {tags.map((t) => (
+                  <HoverTip key={t.label} tip={t.detail}>
+                    <span
+                      className={`inline-flex cursor-default items-center rounded border px-1.5 py-px font-display text-[9.5px] font-semibold tracking-[0.1em] uppercase ${
+                        t.tone === 'good'
+                          ? 'border-emerald-500/25 bg-emerald-500/10 text-emerald-400'
+                          : 'border-red-500/25 bg-red-500/10 text-red-400'
+                      }`}
+                    >
+                      {t.label}
+                    </span>
+                  </HoverTip>
+                ))}
+              </div>
+            )
           )}
         </div>
       </div>

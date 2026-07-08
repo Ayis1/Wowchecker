@@ -51,6 +51,40 @@ export function pointsByDungeon(points: WclRankTimelinePoint[]): Map<number, Wcl
   return map
 }
 
+/** A linkable WCL fight: the best parse at a dungeon's peak logged key level. */
+export interface PeakFight {
+  reportCode: string
+  fightId: number
+  encounterId: number
+  encounterName: string
+  level: number
+}
+
+/**
+ * For every dungeon, the best-parse fight at the character's MAX logged key
+ * level — the runs the deaths/interrupts reliability metrics are measured on.
+ * Fights without a report link are skipped (they can't be inspected).
+ */
+export function peakFights(points: WclRankTimelinePoint[]): PeakFight[] {
+  const out: PeakFight[] = []
+  for (const [encounterId, pts] of pointsByDungeon(points)) {
+    const maxLevel = Math.max(...pts.map((p) => p.keystoneLevel!))
+    const linkable = pts.filter(
+      (p) => p.keystoneLevel === maxLevel && p.reportCode && p.fightId != null
+    )
+    if (!linkable.length) continue
+    const best = linkable.reduce((a, b) => (b.rankPercent > a.rankPercent ? b : a))
+    out.push({
+      reportCode: best.reportCode!,
+      fightId: best.fightId!,
+      encounterId,
+      encounterName: pts[0].encounterName,
+      level: maxLevel
+    })
+  }
+  return out.sort((a, b) => b.level - a.level || a.encounterName.localeCompare(b.encounterName))
+}
+
 /**
  * Per-dungeon parse stats at the character's MAX logged key level per dungeon:
  * max key, best/median parse at that key, and consistency = average of all

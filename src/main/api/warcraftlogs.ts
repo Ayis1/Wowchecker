@@ -1,9 +1,11 @@
 import type {
   CharacterKey,
   WclCharacterMeta,
+  WclFightStats,
   WclKeyRun,
   WclMetric,
   WclRankTimelinePoint,
+  WclRateLimit,
   WclRecentReport,
   WclZone,
   WclZoneRankings
@@ -11,6 +13,33 @@ import type {
 import { getStore } from '../cache/db'
 import { AppError } from './errors'
 import { fetchJson, OAuthToken } from './http'
+import { getRioProfile } from './raiderio'
+
+/**
+ * Epoch ms of the player's newest visible run per Raider.IO (its own cheap,
+ * separately rate-limited API). Used to extend WCL cache freshness: if the
+ * player hasn't run since we last fetched, the WCL data cannot have changed.
+ * Null (no rio data) falls back to plain TTL behavior.
+ */
+async function lastActivityMs(key: CharacterKey): Promise<number | null> {
+  try {
+    const p = await getRioProfile(key)
+    const all = [
+      ...p.bestRuns,
+      ...p.alternateRuns,
+      ...p.recentRuns,
+      ...p.weeklyHighestRuns,
+      ...p.previousWeeklyHighestRuns
+    ]
+    if (!all.length) return null
+    return Math.max(...all.map((r) => new Date(r.completedAt).getTime()))
+  } catch {
+    return null
+  }
+}
+
+/** How long a "no activity since fetch" cache entry may be served past its TTL. */
+const MAX_STALE = 3 * 86_400
 
 const TOKEN_URL = 'https://www.warcraftlogs.com/oauth/token'
 const API_URL = 'https://www.warcraftlogs.com/api/v2/client'
@@ -226,10 +255,12 @@ export async function getParseTimeline(
   zoneId: number,
   metric: WclMetric
 ): Promise<WclRankTimelinePoint[]> {
-  return getStore().cached(
+  return getStore().cachedSince(
     // "timeline4": v4 = bracket (per-key-level) rank percents + report links
     `wcl:timeline4:${key.region}/${key.realm}/${key.name}:${zoneId}:${metric}`,
     1800,
+    await lastActivityMs(key),
+    MAX_STALE,
     async () => {
       const encounters = await getZoneEncounters(zoneId)
       if (!encounters.length) return []
@@ -275,7 +306,7 @@ export async function getParseTimeline(
   )
 }
 
-// ---------- recent reports ----------
+// ---------- recent reports (one fetch serves the WCL tab AND key-run scan) ----------
 
 interface RecentReportsData {
   characterData: {
@@ -295,19 +326,54 @@ interface RecentReportsData {
   }
 }
 
+/**
+ * The character's 30 most recent reports with full fields — fetched once and
+ * shared by getRecentReports (WCL tab list) and getKeyRuns (abandon scan),
+ * which previously each ran their own near-identical query.
+ */
+async function getReportsRaw(
+  key: CharacterKey
+): Promise<{ meta: WclCharacterMeta; reports: WclRecentReport[] }> {
+  return getStore().cachedSince(
+    `wcl:reports30:${key.region}/${key.realm}/${key.name}`,
+    900,
+    await lastActivityMs(key),
+    MAX_STALE,
+    async () => {
+      const data = await gql<RecentReportsData>(
+        `query ($name: String!, $serverSlug: String!, $serverRegion: String!) {
+          characterData {
+            character(name: $name, serverSlug: $serverSlug, serverRegion: $serverRegion) {
+              id
+              hidden
+              recentReports(limit: 30) {
+                data { code title startTime endTime zone { name } }
+              }
+            }
+          }
+        }`,
+        charArgs(key),
+        `Recent reports for "${key.name}"`
+      )
+      const char = data.characterData.character
+      if (!char) return { meta: { characterId: null, hidden: false }, reports: [] }
+      return {
+        meta: { characterId: char.id, hidden: char.hidden },
+        reports: (char.recentReports?.data ?? []).map((r) => ({
+          code: r.code,
+          title: r.title,
+          startTime: r.startTime,
+          endTime: r.endTime,
+          zoneName: r.zone?.name ?? null
+        }))
+      }
+    }
+  )
+}
+
 // ---------- key runs (abandoned-run detection) ----------
 
 const REPORTS_TO_SCAN = 12
-
-interface KeyRunReportsData {
-  characterData: {
-    character: {
-      recentReports: {
-        data: { code: string; startTime: number; zone: { name: string } | null }[]
-      } | null
-    } | null
-  }
-}
 
 interface ReportFightsRaw {
   masterData: { actors: { id: number; name: string; server: string | null }[] } | null
@@ -332,23 +398,15 @@ const normSlug = (s: string): string => s.toLowerCase().replace(/[^a-z0-9]/g, ''
  * fights the character actually played in count.
  */
 export async function getKeyRuns(key: CharacterKey): Promise<WclKeyRun[]> {
-  return getStore().cached(
+  return getStore().cachedSince(
     `wcl:keyRuns:${key.region}/${key.realm}/${key.name}`,
     1800,
+    await lastActivityMs(key),
+    MAX_STALE,
     async () => {
-      const rr = await gql<KeyRunReportsData>(
-        `query ($name: String!, $serverSlug: String!, $serverRegion: String!) {
-          characterData {
-            character(name: $name, serverSlug: $serverSlug, serverRegion: $serverRegion) {
-              recentReports(limit: 30) { data { code startTime zone { name } } }
-            }
-          }
-        }`,
-        charArgs(key),
-        `Recent reports for "${key.name}"`
-      )
-      const reports = (rr.characterData.character?.recentReports?.data ?? [])
-        .filter((r) => /mythic\+/i.test(r.zone?.name ?? ''))
+      const rr = await getReportsRaw(key)
+      const reports = rr.reports
+        .filter((r) => /mythic\+/i.test(r.zoneName ?? ''))
         .slice(0, REPORTS_TO_SCAN)
       if (!reports.length) return []
 
@@ -421,40 +479,137 @@ export async function getKeyRuns(key: CharacterKey): Promise<WclKeyRun[]> {
   )
 }
 
+// ---------- per-fight stats (deaths / interrupts) ----------
+
+const MAX_FIGHTS = 24
+const FIGHT_STATS_TTL = 30 * 86_400 // fights are immutable once logged
+
+/** Loosely typed WCL report-table JSON — shapes differ per dataType. */
+interface WclTableJson {
+  data?: {
+    entries?: unknown[]
+  }
+}
+
+/**
+ * Match a report-table player name against the character. Cross-realm players
+ * can appear realm-suffixed ("Mekø-Ravencrest"), so the part before a dash
+ * also counts as a match.
+ */
+const sameName = (a: unknown, b: string): boolean => {
+  if (typeof a !== 'string') return false
+  const want = b.toLowerCase()
+  const got = a.toLowerCase()
+  return got === want || got.split('-')[0] === want
+}
+
+/** Deaths table entries are one row per death event, named by the dying player. */
+function countDeaths(table: WclTableJson | null | undefined, player: string): number {
+  const entries = (table?.data?.entries ?? []) as { name?: unknown }[]
+  return entries.filter((e) => sameName(e.name, player)).length
+}
+
+/**
+ * Interrupts table (verified against live report JSON): `data.entries` holds
+ * nested groups (`entries` inside `entries`) that bottom out in interrupted-
+ * ability rows, each carrying a per-player `details` breakdown with a `total`.
+ * The player's kick count is the sum of their `details` totals across every
+ * group — only `entries` chains are walked, so nothing is double-counted.
+ */
+function countInterrupts(table: WclTableJson | null | undefined, player: string): number {
+  let total = 0
+  const walk = (nodes: unknown[]): void => {
+    for (const node of nodes) {
+      if (!node || typeof node !== 'object') continue
+      const o = node as { entries?: unknown[]; details?: { name?: unknown; total?: unknown }[] }
+      if (Array.isArray(o.details)) {
+        for (const d of o.details) {
+          if (sameName(d.name, player) && typeof d.total === 'number') total += d.total
+        }
+      }
+      if (Array.isArray(o.entries)) walk(o.entries)
+    }
+  }
+  walk(table?.data?.entries ?? [])
+  return total
+}
+
+/**
+ * Deaths + interrupts for the character in specific report fights (the
+ * best-parse runs shown in the scouting table). One aliased query fetches the
+ * Deaths and Interrupts tables of every uncached fight; results are cached
+ * per fight for 30 days since logged fights never change.
+ */
+export async function getFightStats(
+  key: CharacterKey,
+  fights: { reportCode: string; fightId: number }[]
+): Promise<WclFightStats[]> {
+  const store = getStore()
+  const wanted = fights
+    .filter((f) => f.reportCode && f.fightId != null)
+    .slice(0, MAX_FIGHTS)
+    .map((f) => ({ code: f.reportCode.replace(/[^a-zA-Z0-9]/g, ''), fightId: f.fightId }))
+
+  const cacheKey = (f: { code: string; fightId: number }): string =>
+    // v4: entries poisoned with zeros by the pre-nested-walk parser must not be served
+    `wcl:fightStats4:${f.code}:${f.fightId}:${key.name.toLowerCase()}`
+
+  const results = new Map<string, WclFightStats>()
+  const misses: { code: string; fightId: number }[] = []
+  for (const f of wanted) {
+    const id = `${f.code}:${f.fightId}`
+    if (results.has(id)) continue
+    const hit = store.cacheGet<WclFightStats>(cacheKey(f))
+    if (hit) results.set(id, hit)
+    else if (!misses.some((m) => m.code === f.code && m.fightId === f.fightId)) misses.push(f)
+  }
+
+  if (misses.length) {
+    const fields = misses
+      .map(
+        (f, i) => `f${i}: report(code: "${f.code}") {
+          deaths: table(dataType: Deaths, fightIDs: [${f.fightId}])
+          interrupts: table(dataType: Interrupts, fightIDs: [${f.fightId}])
+        }`
+      )
+      .join('\n')
+    const data = await gql<{
+      reportData: Record<string, { deaths?: WclTableJson; interrupts?: WclTableJson } | null>
+    }>(`query { reportData { ${fields} } }`, {}, `Fight stats for "${key.name}"`)
+    misses.forEach((f, i) => {
+      const rep = data.reportData[`f${i}`]
+      const stats: WclFightStats = {
+        reportCode: f.code,
+        fightId: f.fightId,
+        deaths: countDeaths(rep?.deaths, key.name),
+        interrupts: countInterrupts(rep?.interrupts, key.name)
+      }
+      store.cachePut(cacheKey(f), stats, FIGHT_STATS_TTL)
+      results.set(`${f.code}:${f.fightId}`, stats)
+    })
+  }
+
+  // return in request order
+  return wanted
+    .map((f) => results.get(`${f.code}:${f.fightId}`))
+    .filter((s): s is WclFightStats => !!s)
+}
+
+// ---------- rate limit ----------
+
+/** Live API quota — never cached; each call reflects the moment it runs. */
+export async function getRateLimit(): Promise<WclRateLimit> {
+  const data = await gql<{ rateLimitData: WclRateLimit }>(
+    `query { rateLimitData { limitPerHour pointsSpentThisHour pointsResetIn } }`,
+    {},
+    'API rate limit'
+  )
+  return data.rateLimitData
+}
+
 export async function getRecentReports(
   key: CharacterKey
 ): Promise<{ meta: WclCharacterMeta; reports: WclRecentReport[] }> {
-  return getStore().cached(
-    `wcl:recentReports:${key.region}/${key.realm}/${key.name}`,
-    900,
-    async () => {
-      const data = await gql<RecentReportsData>(
-        `query ($name: String!, $serverSlug: String!, $serverRegion: String!) {
-          characterData {
-            character(name: $name, serverSlug: $serverSlug, serverRegion: $serverRegion) {
-              id
-              hidden
-              recentReports(limit: 15) {
-                data { code title startTime endTime zone { name } }
-              }
-            }
-          }
-        }`,
-        charArgs(key),
-        `Recent reports for "${key.name}"`
-      )
-      const char = data.characterData.character
-      if (!char) return { meta: { characterId: null, hidden: false }, reports: [] }
-      return {
-        meta: { characterId: char.id, hidden: char.hidden },
-        reports: (char.recentReports?.data ?? []).map((r) => ({
-          code: r.code,
-          title: r.title,
-          startTime: r.startTime,
-          endTime: r.endTime,
-          zoneName: r.zone?.name ?? null
-        }))
-      }
-    }
-  )
+  const raw = await getReportsRaw(key)
+  return { meta: raw.meta, reports: raw.reports.slice(0, 15) }
 }

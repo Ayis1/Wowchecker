@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { RioRun, WclKeyRun, WclRankTimelinePoint } from '@shared/types'
 import { DEFAULT_WEIGHTS } from '@shared/types'
 import { computeAbandonStats } from '@shared/analysis/abandon'
-import { dungeonParseStats, levelParseStats } from '@shared/analysis/dungeons'
+import { dungeonParseStats, levelParseStats, peakFights } from '@shared/analysis/dungeons'
 import { computeReliability, mergeVisibleRuns } from '@shared/analysis/reliability'
 import { parseTrend, stddev, weeklyBuckets } from '@shared/analysis/trends'
 import { computeRanking } from '@shared/analysis/ranking'
@@ -124,6 +124,23 @@ describe('dungeon parse stats', () => {
     expect(levelParseStats([p(1, 20, 50)], 22)).toBeNull()
   })
 
+  it('peakFights picks the best linkable parse at each dungeon max level', () => {
+    const withReport = (
+      pt: WclRankTimelinePoint,
+      code: string | null,
+      fight: number | null
+    ): WclRankTimelinePoint => ({ ...pt, reportCode: code, fightId: fight })
+    const fights = peakFights([
+      withReport(p(1, 22, 60), 'AAA', 3),
+      withReport(p(1, 22, 90), 'BBB', 7), // best at max level → picked
+      withReport(p(1, 20, 99), 'CCC', 1), // below max level → ignored
+      withReport(p(2, 24, 50), null, null), // unlinkable → dungeon skipped
+      p(3, null, 80) // raid point → ignored
+    ])
+    expect(fights).toHaveLength(1)
+    expect(fights[0]).toMatchObject({ reportCode: 'BBB', fightId: 7, level: 22 })
+  })
+
   it('dungeonParseStats groups per dungeon at max level, skips raid points', () => {
     const rows = dungeonParseStats([
       p(1, 22, 90),
@@ -197,6 +214,66 @@ describe('computeRanking', () => {
     )
     expect(hi.score).toBeGreaterThan(lo.score)
   })
+  it('maps the M+ score onto the configured consideration range', () => {
+    const at = (score: number) =>
+      computeRanking(
+        {
+          mythicPlusScore: score,
+          reliability: null,
+          abandon: null,
+          wclMedianParse: null,
+          parseTrend: null,
+          scoreRange: { min: 3500, max: 4300 }
+        },
+        DEFAULT_WEIGHTS
+      ).factors.find((f) => f.key === 'mythicPlusScore')!.value
+    expect(at(3400)).toBe(0) // below min: not even considered
+    expect(at(3500)).toBe(0)
+    expect(at(3900)).toBe(50) // midpoint
+    expect(at(4300)).toBe(100)
+    expect(at(4600)).toBe(100) // above max: maxed out
+  })
+
+  it('falls back to the default range when the range is missing or inverted', () => {
+    const value = (scoreRange?: { min: number; max: number }) =>
+      computeRanking(
+        { mythicPlusScore: 1900, reliability: null, abandon: null, wclMedianParse: null, parseTrend: null, scoreRange },
+        DEFAULT_WEIGHTS
+      ).factors.find((f) => f.key === 'mythicPlusScore')!.value
+    expect(value(undefined)).toBe(50) // 1900/3800 on the default 0–3800 range
+    expect(value({ min: 4000, max: 3000 })).toBe(50) // inverted → default
+  })
+
+  it('fewer deaths and more interrupts in best keys score higher', () => {
+    const withFights = (avgDeaths: number, avgInterrupts: number) =>
+      computeRanking(
+        {
+          mythicPlusScore: null,
+          reliability: null,
+          abandon: null,
+          wclMedianParse: null,
+          parseTrend: null,
+          bestKeyFights: { fights: 8, avgDeaths, avgInterrupts }
+        },
+        DEFAULT_WEIGHTS
+      )
+    const clean = withFights(0.5, 4)
+    const sloppy = withFights(3.5, 0.5)
+    const get = (r: ReturnType<typeof computeRanking>, k: string) =>
+      r.factors.find((f) => f.key === k)!.value!
+    expect(get(clean, 'bestKeyDeaths')).toBeGreaterThan(get(sloppy, 'bestKeyDeaths'))
+    expect(get(clean, 'bestKeyInterrupts')).toBeGreaterThan(get(sloppy, 'bestKeyInterrupts'))
+    expect(clean.score).toBeGreaterThan(sloppy.score)
+    // no fight data → factors excluded, not zeroed
+    const none = withFights(0, 0)
+    expect(none.factors.find((f) => f.key === 'bestKeyDeaths')!.value).not.toBeNull()
+    const missing = computeRanking(
+      { mythicPlusScore: null, reliability: null, abandon: null, wclMedianParse: null, parseTrend: null },
+      DEFAULT_WEIGHTS
+    )
+    expect(missing.factors.find((f) => f.key === 'bestKeyDeaths')!.value).toBeNull()
+  })
+
   it('abandoning keys lowers the score', () => {
     const mk = (completed: boolean, i: number) => ({
       reportCode: 'x',
@@ -285,6 +362,36 @@ describe('playerTags', () => {
       NOW
     )
     expect(many.map((t) => t.label)).toContain('Abandons keys')
+  })
+
+  it('tags deaths/interrupts on peak keys with min-sample and healer guards', () => {
+    const base = { reliability: null, abandon: null, trend: null }
+    // clean, kick-happy player
+    const clean = playerTags(
+      { ...base, bestKeyFights: { fights: 8, avgDeaths: 0.2, avgInterrupts: 22 }, role: 'dps' },
+      NOW
+    ).map((t) => t.label)
+    expect(clean).toContain('Rarely dies')
+    expect(clean).toContain('Active kicker')
+    // sloppy, kick-less dps
+    const sloppy = playerTags(
+      { ...base, bestKeyFights: { fights: 8, avgDeaths: 3.1, avgInterrupts: 1 }, role: 'dps' },
+      NOW
+    ).map((t) => t.label)
+    expect(sloppy).toContain('Dies a lot')
+    expect(sloppy).toContain('Never kicks')
+    // healers are never kick-shamed
+    const healer = playerTags(
+      { ...base, bestKeyFights: { fights: 8, avgDeaths: 1, avgInterrupts: 1 }, role: 'healer' },
+      NOW
+    ).map((t) => t.label)
+    expect(healer).not.toContain('Never kicks')
+    // too few fights → no judgement
+    const few = playerTags(
+      { ...base, bestKeyFights: { fights: 3, avgDeaths: 4, avgInterrupts: 0 }, role: 'dps' },
+      NOW
+    )
+    expect(few).toEqual([])
   })
 
   it('sorts good tags before bad ones', () => {

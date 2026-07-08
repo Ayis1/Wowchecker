@@ -6,6 +6,7 @@ import type {
   RankingWeights,
   RecentSearch,
   Region,
+  ScoreRange,
   WclMetric
 } from '@shared/types'
 import { api } from '../api'
@@ -94,6 +95,23 @@ export const useKeyRuns = (key: CharacterKey | null) =>
     queryKey: ['wclKeyRuns', key && playerId(key)],
     queryFn: () => api.getKeyRuns(key!),
     enabled: !!key,
+    retry: false
+  })
+
+/** Deaths/interrupts for specific WCL fights (cached 30 days server-side). */
+export const useFightStats = (
+  key: CharacterKey | null,
+  fights: { reportCode: string; fightId: number }[] | null
+) =>
+  useQuery({
+    queryKey: [
+      'wclFightStats',
+      key && playerId(key),
+      fights?.map((f) => `${f.reportCode}:${f.fightId}`).join(',')
+    ],
+    queryFn: () => api.getFightStats(key!, fights!),
+    enabled: !!key && !!fights && fights.length > 0,
+    staleTime: 3600 * 1000,
     retry: false
   })
 
@@ -188,4 +206,15 @@ export function useWeights() {
     onSuccess: () => qc.invalidateQueries({ queryKey: ['weights'] })
   })
   return { weights: query.data ?? null, saveWeights: save.mutate }
+}
+
+/** M+ score consideration range for the ranking's score factor. */
+export function useScoreRange() {
+  const qc = useQueryClient()
+  const query = useQuery({ queryKey: ['scoreRange'], queryFn: api.getScoreRange })
+  const save = useMutation({
+    mutationFn: (r: ScoreRange) => api.setScoreRange(r),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['scoreRange'] })
+  })
+  return { scoreRange: query.data ?? null, saveScoreRange: save.mutate }
 }

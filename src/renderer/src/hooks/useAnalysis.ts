@@ -2,19 +2,21 @@ import { useMemo } from 'react'
 import type { CharacterKey, WclMetric } from '@shared/types'
 import { DEFAULT_WEIGHTS } from '@shared/types'
 import { computeAbandonStats } from '@shared/analysis/abandon'
+import { dungeonParseStats, peakFights } from '@shared/analysis/dungeons'
 import { computeReliability, mergeVisibleRuns } from '@shared/analysis/reliability'
-import { parseTrend } from '@shared/analysis/trends'
+import { mean, median, parseTrend } from '@shared/analysis/trends'
 import { computeRanking } from '@shared/analysis/ranking'
 import { generateSummary } from '@shared/analysis/summary'
 import { playerTags } from '@shared/analysis/tags'
 import {
   useCharacter,
   useCurrentZones,
+  useFightStats,
   useKeyRuns,
   useParseTimeline,
   useRioProfile,
-  useWeights,
-  useZoneRankings
+  useScoreRange,
+  useWeights
 } from './queries'
 
 /** Role-aware WCL metrics: never judge healers by DPS or vice versa. */
@@ -39,18 +41,10 @@ export function useAnalysis(charKey: CharacterKey | null) {
   const zones = useCurrentZones()
   const metrics = roleMetrics(character.data?.role)
 
-  const raidRankings = useZoneRankings(
-    character.data ? charKey : null,
-    zones.data?.raid?.id,
-    zones.data?.raid?.name,
-    metrics.raid
-  )
-  const mplusRankings = useZoneRankings(
-    character.data ? charKey : null,
-    zones.data?.mplus?.id,
-    zones.data?.mplus?.name,
-    metrics.mplus
-  )
+  // NOTE: zone rankings (raid + M+ blobs) are deliberately NOT fetched here —
+  // they cost ~11 WCL points per profile and everything the analysis needs is
+  // derivable from the parse timeline. The WCL tab fetches raid rankings
+  // lazily when its raid view is opened.
   const timeline = useParseTimeline(
     character.data ? charKey : null,
     zones.data?.mplus?.id,
@@ -58,6 +52,11 @@ export function useAnalysis(charKey: CharacterKey | null) {
   )
   const keyRuns = useKeyRuns(character.data ? charKey : null)
   const { weights, saveWeights } = useWeights()
+  const { scoreRange } = useScoreRange()
+
+  // deaths/interrupts on the best-parse fight of each dungeon's peak key
+  const peak = useMemo(() => (timeline.data ? peakFights(timeline.data) : null), [timeline.data])
+  const fightStats = useFightStats(character.data && peak?.length ? charKey : null, peak)
 
   const visibleRuns = useMemo(
     () =>
@@ -78,12 +77,31 @@ export function useAnalysis(charKey: CharacterKey | null) {
     const abandon = keyRuns.data ? computeAbandonStats(keyRuns.data) : null
     const trend = timeline.data ? parseTrend(timeline.data) : null
     const score = rio.data?.scoresBySeason[0]?.scores.all ?? null
-    const wclMedian =
-      raidRankings.data?.medianPerformanceAverage ??
-      mplusRankings.data?.medianPerformanceAverage ??
-      null
+    // both derived from the timeline (bracket parses) — no zoneRankings needed
+    const wclMedian = timeline.data?.length
+      ? median(timeline.data.map((p) => p.rankPercent))
+      : null
+    const perDungeon = timeline.data ? dungeonParseStats(timeline.data) : []
+    const bestParseAvg = perDungeon.length ? mean(perDungeon.map((d) => d.best)) : null
+    const bestKeyFights = fightStats.data?.length
+      ? {
+          fights: fightStats.data.length,
+          avgDeaths:
+            fightStats.data.reduce((a, f) => a + f.deaths, 0) / fightStats.data.length,
+          avgInterrupts:
+            fightStats.data.reduce((a, f) => a + f.interrupts, 0) / fightStats.data.length
+        }
+      : null
     const ranking = computeRanking(
-      { mythicPlusScore: score, reliability, abandon, wclMedianParse: wclMedian, parseTrend: trend },
+      {
+        mythicPlusScore: score,
+        reliability,
+        abandon,
+        wclMedianParse: wclMedian,
+        parseTrend: trend,
+        bestKeyFights,
+        scoreRange
+      },
       weights ?? DEFAULT_WEIGHTS
     )
     const summary = character.data
@@ -97,9 +115,15 @@ export function useAnalysis(charKey: CharacterKey | null) {
           ranking
         })
       : null
-    const tags = playerTags({ reliability, abandon, trend })
-    return { reliability, abandon, trend, score, wclMedian, ranking, summary, tags }
-  }, [visibleRuns, keyRuns.data, timeline.data, rio.data, raidRankings.data, mplusRankings.data, weights, character.data, metrics.label])
+    const tags = playerTags({
+      reliability,
+      abandon,
+      trend,
+      bestKeyFights,
+      role: character.data?.role ?? null
+    })
+    return { reliability, abandon, trend, score, wclMedian, bestParseAvg, ranking, summary, tags }
+  }, [visibleRuns, keyRuns.data, timeline.data, rio.data, fightStats.data, scoreRange, weights, character.data, metrics.label])
 
   // true while ANY data source is still on its first load — ranking/summary
   // numbers keep shifting until this settles
@@ -107,23 +131,22 @@ export function useAnalysis(charKey: CharacterKey | null) {
     character.isLoading ||
     rio.isLoading ||
     zones.isLoading ||
-    raidRankings.isLoading ||
-    mplusRankings.isLoading ||
     timeline.isLoading ||
-    keyRuns.isLoading
+    keyRuns.isLoading ||
+    fightStats.isLoading
 
   return {
     character,
     rio,
     zones,
-    raidRankings,
-    mplusRankings,
     timeline,
     keyRuns,
+    fightStats,
     metrics,
     visibleRuns,
     weights,
     saveWeights,
+    scoreRange,
     settling,
     ...analysis
   }

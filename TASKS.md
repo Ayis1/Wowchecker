@@ -6,18 +6,83 @@ items to **Done** with a date, and note anything learned in CLAUDE.md's session 
 
 ## Backlog
 
-- [ ] **Favorites UX** — Make favoriting discoverable: the star currently sits next to
-  the character name in the profile header (too subtle). Add star-on-hover directly on
-  recent-list rows, and support dragging a recent onto the Favorites section.
-
-- [ ] **Shared UI component kit** — Extract Button (primary/ghost/danger × sm/md),
-  Input, Select, Chip/Toggle group into `components/kit.tsx` and replace the ad-hoc
-  Tailwind clusters across Sidebar, tabs, Compare, Import, Settings for consistency.
-
 ## In progress
 
 ## Done
 
+- [x] 2026-07-08 — WCL usage cut, measured with rateLimitData: cold profile open was
+      66 pts (timeline 10, zoneRankings×2 11, keyRuns 26, fightStats 17, zones 2) →
+      ~54 cold and ~0 warm. Changes: (a) zoneRankings no longer fetched on profile
+      open — ranking median + WCL-tab M+ stats derive from the timeline; raid
+      rankings fetch lazily only when the raid view is opened; (b) one recentReports
+      fetch (limit 30) now serves both the WCL tab list and the key-run scan;
+      (c) `cachedSince`: past TTL, cached WCL data is served up to 3 days when
+      Raider.IO shows no run since fetch (+2h upload grace) — repeat scouting of
+      inactive players costs ~0 points; (d) outage armor: empty payloads never get
+      the extension, and a refetch that returns empty while non-empty data is cached
+      serves the cache (verified live during a real WCL rankings outage).
+- [x] 2026-07-08 — Interrupts stuck at 0 (Mekø-Ravencrest): root cause was a
+      poisoned cache — profiles opened between the two parser fixes cached zeros
+      under fightStats3 for 30 days. Key bumped to fightStats4 + name matching now
+      accepts realm-suffixed table names ("Mekø-Ravencrest"). Verified live: Mekø
+      shows 11–37 interrupts per peak key.
+- [x] 2026-07-08 — Compare: bright parse-colored "avg best parse" number (mean of
+      per-dungeon best parses at peak keys) next to the recommendation on each card.
+- [x] 2026-07-08 — Tags from peak-key fights: Rarely dies / Dies a lot (avg deaths ≤0.5 / ≥2.5),
+      Active kicker (≥15/run) / Never kicks (<3/run, never applied to healers);
+      min 5 logged peak fights before judging.
+- [x] 2026-07-08 — Season Score card always has a subtext: prev-season score →
+      season name → "no prior season data".
+- [x] 2026-07-08 — "?" chips truly centered: tracking-normal kills inherited
+      letter-spacing from Card titles (measured dx=0.00 via DOM probe).
+- [x] 2026-07-08 — Deep links (#region/realm/name) now switch back to the player
+      view when triggered from Compare/Import/Settings.
+- [x] 2026-07-08 — Scouting table overhaul: Time + Median % columns removed; Deaths
+      and Interrupts columns added, counted from the WCL Deaths/Interrupts tables of
+      each row's linked best-parse fight (batched aliased query, per-fight 30-day
+      cache; Interrupts JSON nests players under per-ability `details` — verified
+      against live report JSON). Two new ranking factors (bestKeyDeaths /
+      bestKeyInterrupts, default weight 5 each, auto-migrated) over peak-key fights.
+- [x] 2026-07-08 — Sortable tables everywhere: shared useTableSort + SortTh in ui.tsx
+      (click = desc, click again = asc, nulls last); applied to scouting table,
+      Recent Runs, History, WCL per-dungeon + per-boss tables.
+- [x] 2026-07-08 — M+ score consideration range replaces the fixed 3800 cap:
+      Settings card with min/max (e.g. 3500–4300 → 0/100 outside, linear inside),
+      stored setting, default 0–3800 preserves old behavior; invalid/inverted ranges
+      fall back to default.
+- [x] 2026-07-08 — Key-level "20+" audit: every threshold checked (Trends chips,
+      consistency windows, tags, abandon stats) — all already inclusive (`>=`); doc
+      comment added at the Trends chips. No exclusive comparison found.
+- [x] 2026-07-08 — Trends chart tooltip fixed: custom tooltip labels the hover value
+      as "N percentile vs same key level" and shows the run's actual whole-dungeon
+      throughput separately ("247.1K DPS over the whole run"), plus dungeon +key and
+      rolling avg.
+- [x] 2026-07-08 — Statistics provenance: every ranking factor row has a "?" HelpTip
+      describing which API the number comes from and how it's normalized (source
+      field on RankingFactor).
+- [x] 2026-07-08 — Player tags no longer pop in one by one: header shows skeleton
+      chips while any source is loading (settling flag) and the final tags land as
+      one batch with the rise animation.
+- [x] 2026-07-08 — Loading skeletons mirror the loaded layout: StatRowSkeleton +
+      TableCardSkeleton in ui.tsx; M+ tab (5 stats + 2 table cards), WCL tab (4 stats
+      + table), Statistics (summary + breakdown shape), History (table card).
+- [x] 2026-07-08 — Search `-realm` suffix: "fazo-twisting" queries the name part and
+      filters results to realms starting with the suffix (slug or display name);
+      dropdown hint + sidebar caption updated; Enter fallback unchanged.
+- [x] 2026-07-08 — Settings API Usage card: "Check now" calls the WCL rateLimitData
+      query (points spent / hourly limit / reset, colored bar); note explains
+      Blizzard/Raider.IO expose no usage endpoint (429-based limits).
+- [x] 2026-07-08 — Tag badges use the same HoverTip bubble as the "?" chips (shared
+      HoverTip component; HelpTip is now a thin wrapper over it).
+- [x] 2026-07-08 — UI polish: "?" glyph optically centered (leading-none + pt-px);
+      region selector rebuilt as a custom dropdown with rotating chevron and proper
+      right padding.
+- [x] 2026-07-08 — Shared UI kit adopted: kit ChipGroup replaces local copies in
+      Trends + WCL tabs; kit Button/Input replace ad-hoc clusters in Settings,
+      Compare (clear-all, realm picks, recents chips, realm input) and Import (rank
+      button, realm chips, realm inputs); Sidebar uses the new RegionSelect.
+- [x] 2026-07-08 — Favorites UX: star-on-hover on recent-list rows + drag a recent
+      onto Favorites (was: subtle star next to the profile-header name only)
 - [x] 2026-07-08 — Region-strict everywhere: searchCharacters drops cross-region
       matches when a region is active (was region-first sort with gold-badged extras);
       typeahead badge de-golded; import/compare resolution inherits the same filter

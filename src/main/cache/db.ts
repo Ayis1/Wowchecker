@@ -85,6 +85,79 @@ export class Store {
     }
   }
 
+  /**
+   * Fetch-through cache with activity-based freshness extension. Beyond the
+   * normal TTL, a cached entry is still served (up to `maxStaleSeconds`) when
+   * it was fetched at least UPLOAD_GRACE after the player's last known run
+   * (`freshAfterMs`) — if they haven't played since we fetched, the upstream
+   * data cannot have changed. The grace window covers logs uploaded a while
+   * after the run finished.
+   */
+  async cachedSince<T>(
+    key: string,
+    ttlSeconds: number,
+    freshAfterMs: number | null,
+    maxStaleSeconds: number,
+    fetcher: () => Promise<T>
+  ): Promise<T> {
+    const UPLOAD_GRACE = 2 * 3600_000
+    const emptyish = (payload: string): boolean =>
+      payload === '[]' || payload === 'null' || payload === '{}'
+    const row = this.db
+      .prepare('SELECT payload, fetched_at, ttl_seconds FROM api_cache WHERE key = ?')
+      .get(key) as { payload: string; fetched_at: number; ttl_seconds: number } | undefined
+    const age = row ? Date.now() - row.fetched_at : Infinity
+    if (row) {
+      const withinTtl = age < row.ttl_seconds * 1000
+      // empty payloads never get the extension: WCL outages return null/[]
+      // without an error, and an outage snapshot must not stick for days
+      const noActivitySinceFetch =
+        !emptyish(row.payload) &&
+        freshAfterMs != null &&
+        row.fetched_at >= freshAfterMs + UPLOAD_GRACE &&
+        age < maxStaleSeconds * 1000
+      if (withinTtl || noActivitySinceFetch) return JSON.parse(row.payload) as T
+    }
+    try {
+      const data = await fetcher()
+      // a refetch that comes back EMPTY while we hold non-empty data is far
+      // more likely an upstream outage than real (rankings don't vanish
+      // mid-season) — serve the old data and leave the cache untouched
+      if (
+        row &&
+        !emptyish(row.payload) &&
+        emptyish(JSON.stringify(data ?? null)) &&
+        age < maxStaleSeconds * 1000
+      ) {
+        return JSON.parse(row.payload) as T
+      }
+      this.cachePut(key, data, ttlSeconds)
+      return data
+    } catch (err) {
+      if (row) return JSON.parse(row.payload) as T // serve stale over nothing
+      throw err
+    }
+  }
+
+  /** Raw cache read (fresh entries only) — for batched fetchers that check many keys. */
+  cacheGet<T>(key: string): T | null {
+    const row = this.db
+      .prepare('SELECT payload, fetched_at, ttl_seconds FROM api_cache WHERE key = ?')
+      .get(key) as { payload: string; fetched_at: number; ttl_seconds: number } | undefined
+    if (!row || Date.now() - row.fetched_at >= row.ttl_seconds * 1000) return null
+    return JSON.parse(row.payload) as T
+  }
+
+  /** Raw cache write — counterpart of cacheGet for batched fetchers. */
+  cachePut(key: string, value: unknown, ttlSeconds: number): void {
+    this.db
+      .prepare(
+        'INSERT INTO api_cache (key, payload, fetched_at, ttl_seconds) VALUES (?, ?, ?, ?) ' +
+          'ON CONFLICT(key) DO UPDATE SET payload=excluded.payload, fetched_at=excluded.fetched_at, ttl_seconds=excluded.ttl_seconds'
+      )
+      .run(key, JSON.stringify(value ?? null), Date.now(), ttlSeconds)
+  }
+
   invalidate(prefix: string): void {
     this.db.prepare("DELETE FROM api_cache WHERE key LIKE ? || '%'").run(prefix)
   }

@@ -166,6 +166,23 @@ export interface WclCharacterMeta {
   hidden: boolean
 }
 
+/** Per-fight player stats pulled from a WCL report (Deaths/Interrupts tables). */
+export interface WclFightStats {
+  reportCode: string
+  fightId: number
+  /** times the character died in this fight */
+  deaths: number
+  /** interrupts the character landed in this fight */
+  interrupts: number
+}
+
+/** WCL GraphQL API quota, straight from the rateLimitData query. */
+export interface WclRateLimit {
+  limitPerHour: number
+  pointsSpentThisHour: number
+  pointsResetIn: number // seconds
+}
+
 export interface WclZone {
   id: number
   name: string
@@ -224,6 +241,8 @@ export interface RankingWeights {
   wclMedianParse: number
   parseConsistency: number
   improvementTrend: number
+  bestKeyDeaths: number
+  bestKeyInterrupts: number
 }
 
 export const DEFAULT_WEIGHTS: RankingWeights = {
@@ -234,8 +253,21 @@ export const DEFAULT_WEIGHTS: RankingWeights = {
   averageKeyLevel: 5,
   wclMedianParse: 15,
   parseConsistency: 5,
-  improvementTrend: 5
+  improvementTrend: 5,
+  bestKeyDeaths: 5,
+  bestKeyInterrupts: 5
 }
+
+/**
+ * Consideration range for normalizing the M+ score factor: at or below `min`
+ * scores 0, at or above `max` scores 100, linear in between.
+ */
+export interface ScoreRange {
+  min: number
+  max: number
+}
+
+export const DEFAULT_SCORE_RANGE: ScoreRange = { min: 0, max: 3800 }
 
 export interface RankingFactor {
   key: keyof RankingWeights
@@ -246,6 +278,8 @@ export interface RankingFactor {
   /** weighted contribution to the final score */
   contribution: number
   explanation: string
+  /** which API/processing the factor's data comes from — for "?" tooltips */
+  source: string
 }
 
 export interface RankingResult {

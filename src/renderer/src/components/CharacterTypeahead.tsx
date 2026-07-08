@@ -35,14 +35,28 @@ export function CharacterTypeahead({
   const [highlight, setHighlight] = useState(0)
   const debouncedTerm = useDebounced(term, 300)
 
+  // "name-realm" narrows results to that realm (names never contain a dash):
+  // the API is queried with the name part, the realm part filters client-side
+  const splitTerm = (t: string): { name: string; realm: string | null } => {
+    const m = t.trim().match(/^([^-]+)-(.*)$/)
+    return m ? { name: m[1].trim(), realm: m[2].trim() || null } : { name: t.trim(), realm: null }
+  }
+  const { name: nameQ, realm: realmQ } = splitTerm(debouncedTerm)
+
   const search = useQuery({
-    queryKey: ['charSearch', debouncedTerm.toLowerCase(), region],
-    queryFn: () => api.searchCharacters(debouncedTerm, region),
-    enabled: debouncedTerm.trim().length >= 2,
+    queryKey: ['charSearch', nameQ.toLowerCase(), region],
+    queryFn: () => api.searchCharacters(nameQ, region),
+    enabled: nameQ.length >= 2,
     staleTime: 3600 * 1000,
     retry: false
   })
-  const results = search.data ?? []
+  const normRealm = (s: string): string => s.toLowerCase().replace(/[^a-z0-9]/g, '')
+  const results = (search.data ?? []).filter(
+    (r) =>
+      !realmQ ||
+      normRealm(r.realmSlug).startsWith(normRealm(realmQ)) ||
+      normRealm(r.realmName).startsWith(normRealm(realmQ))
+  )
 
   useEffect(() => setHighlight(0), [search.data])
 
@@ -95,8 +109,9 @@ export function CharacterTypeahead({
           )}
           {!search.isFetching && results.length === 0 && (
             <li className="px-2.5 py-2 text-[11.5px] leading-relaxed text-zinc-500">
-              No matches. You can also type <span className="text-zinc-300">name-realm</span> and
-              press Enter.
+              {realmQ
+                ? <>No indexed matches on “{realmQ}”. Press Enter to look the name up directly on that realm.</>
+                : <>No matches. You can also type <span className="text-zinc-300">name-realm</span> and press Enter.</>}
             </li>
           )}
           {results.map((r, i) => {

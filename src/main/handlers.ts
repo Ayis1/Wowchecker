@@ -6,9 +6,10 @@ import type {
   RankingWeights,
   RecentSearch,
   Region,
+  ScoreRange,
   WclMetric
 } from '@shared/types'
-import { DEFAULT_WEIGHTS } from '@shared/types'
+import { DEFAULT_SCORE_RANGE, DEFAULT_WEIGHTS } from '@shared/types'
 import * as blizzard from './api/blizzard'
 import * as rio from './api/raiderio'
 import * as wcl from './api/warcraftlogs'
@@ -58,6 +59,10 @@ export const channelHandlers: Record<string, ChannelHandler> = {
   ),
   'wcl:recentReports': h('wcl', (key: CharacterKey) => wcl.getRecentReports(key)),
   'wcl:keyRuns': h('wcl', (key: CharacterKey) => wcl.getKeyRuns(key)),
+  'wcl:fightStats': h('wcl', (key: CharacterKey, fights: { reportCode: string; fightId: number }[]) =>
+    wcl.getFightStats(key, fights)
+  ),
+  'wcl:rateLimit': h('wcl', () => wcl.getRateLimit()),
 
   // OCR
   'ocr:parse': h('app', (dataUrl: string) => parseScreenshot(dataUrl)),
@@ -90,5 +95,12 @@ export const channelHandlers: Record<string, ChannelHandler> = {
     getStore().setSetting('rankingWeights', weights)
   ),
   'app:region:get': h('app', () => getStore().getSetting<Region>('region', 'eu')),
-  'app:region:set': h('app', (region: Region) => getStore().setSetting('region', region))
+  'app:region:set': h('app', (region: Region) => getStore().setSetting('region', region)),
+  'app:scoreRange:get': h('app', () => {
+    const stored = getStore().getSetting<Partial<ScoreRange>>('scoreRange', DEFAULT_SCORE_RANGE)
+    return typeof stored.min === 'number' && typeof stored.max === 'number' && stored.max > stored.min
+      ? { min: stored.min, max: stored.max }
+      : DEFAULT_SCORE_RANGE
+  }),
+  'app:scoreRange:set': h('app', (range: ScoreRange) => getStore().setSetting('scoreRange', range))
 }

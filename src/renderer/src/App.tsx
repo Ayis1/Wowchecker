@@ -60,6 +60,7 @@ export default function App(): React.JSX.Element {
       const k = parseHash()
       if (k) {
         setTab('Mythic+')
+        setMode('player') // deep links must show the profile even from Compare/Import/Settings
         setCharKey(k)
       }
     }
@@ -67,7 +68,7 @@ export default function App(): React.JSX.Element {
     return () => window.removeEventListener('hashchange', onHash)
   }, [])
 
-  const { character, rio, ranking, tags } = useAnalysis(charKey)
+  const { character, rio, ranking, tags, settling } = useAnalysis(charKey)
   const { addRecent } = useRecentSearches()
 
   // record successful lookups
@@ -127,6 +128,7 @@ export default function App(): React.JSX.Element {
               loading={character.isLoading}
               recommendation={charKey ? ranking : null}
               tags={tags}
+              tagsSettling={settling}
             />
             {/* tabs */}
             <nav className="flex gap-1 border-b border-line bg-ink-900 px-6">

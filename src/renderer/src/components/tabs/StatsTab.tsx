@@ -1,7 +1,7 @@
 import type { CharacterKey } from '@shared/types'
 import { useAnalysis } from '../../hooks/useAnalysis'
 import { AbandonedRunsCard } from '../AbandonedRunsCard'
-import { Card, Skeleton } from '../ui'
+import { Card, HelpTip, Skeleton, TableCardSkeleton } from '../ui'
 
 const scoreTone = (v: number): string =>
   v >= 75 ? '#34d399' : v >= 50 ? '#e8b64a' : v >= 25 ? '#fb923c' : '#f87171'
@@ -10,7 +10,29 @@ export function StatsTab({ charKey }: { charKey: CharacterKey }): React.JSX.Elem
   const { character, ranking, summary, abandon, keyRuns } = useAnalysis(charKey)
 
   if (character.isLoading || !ranking)
-    return <Skeleton className="h-40" />
+    return (
+      <div className="space-y-3">
+        {/* mirrors the loaded layout: summary card, breakdown card, abandoned runs */}
+        <TableCardSkeleton rows={4} />
+        <section className="rounded-lg border border-line bg-ink-850/80">
+          <header className="flex items-center border-b border-line px-4 py-2.5">
+            <Skeleton className="h-3 w-56" />
+          </header>
+          <div className="flex items-start gap-6 p-4">
+            <Skeleton className="h-16 w-24 shrink-0" />
+            <div className="min-w-0 flex-1 space-y-3">
+              {Array.from({ length: 6 }).map((_, i) => (
+                <div key={i}>
+                  <Skeleton className="h-3 w-full" />
+                  <Skeleton className="mt-1.5 h-1.5 w-full" />
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+        <TableCardSkeleton rows={5} />
+      </div>
+    )
 
   return (
     <div className="space-y-3">
@@ -64,7 +86,10 @@ export function StatsTab({ charKey }: { charKey: CharacterKey }): React.JSX.Elem
             {ranking.factors.map((f) => (
               <div key={f.key} className="group">
                 <div className="flex items-baseline justify-between text-[12px]">
-                  <span className="text-zinc-300">{f.label}</span>
+                  <span className="flex items-center gap-1.5 text-zinc-300">
+                    {f.label}
+                    <HelpTip text={f.source} />
+                  </span>
                   <span className="font-mono text-[11px] text-zinc-500">
                     {f.value != null ? (
                       <>

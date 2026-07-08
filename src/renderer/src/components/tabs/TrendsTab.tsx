@@ -5,6 +5,7 @@ import { parseTrend, weeklyBuckets } from '@shared/analysis/trends'
 import { fmtRelative } from '../../format'
 import { useAnalysis } from '../../hooks/useAnalysis'
 import { ParseTimelineChart, SeasonScoreChart, WeeklyKeysChart } from '../charts'
+import { ChipGroup } from '../kit'
 import { Card, EmptyState, ErrorBox, Skeleton, Stat } from '../ui'
 
 const TIMEFRAMES = [
@@ -15,33 +16,8 @@ const TIMEFRAMES = [
 ] as const
 type Timeframe = (typeof TIMEFRAMES)[number][0]
 
+/** Inclusive minimums: "20+" means keystoneLevel >= 20 (level 20 included). */
 const MIN_LEVELS = [null, 10, 15, 20] as const
-
-function ChipGroup<T>({
-  options,
-  value,
-  onChange
-}: {
-  options: { key: string; label: string; value: T }[]
-  value: T
-  onChange: (v: T) => void
-}): React.JSX.Element {
-  return (
-    <div className="flex gap-1 rounded-lg border border-line bg-ink-850 p-1">
-      {options.map((o) => (
-        <button
-          key={o.key}
-          onClick={() => onChange(o.value)}
-          className={`rounded-md px-2.5 py-1 font-display text-[10px] font-semibold tracking-[0.12em] uppercase transition-colors ${
-            value === o.value ? 'bg-gold-400/15 text-gold-300' : 'text-zinc-500 hover:text-zinc-300'
-          }`}
-        >
-          {o.label}
-        </button>
-      ))}
-    </div>
-  )
-}
 
 export function TrendsTab({ charKey }: { charKey: CharacterKey }): React.JSX.Element {
   const { rio, timeline, metrics, visibleRuns, reliability } = useAnalysis(charKey)
