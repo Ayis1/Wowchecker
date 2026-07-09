@@ -28,6 +28,9 @@ export class ApiFailure extends Error {
   }
 }
 
+/** True in the browser deployment (no preload bridge) — used for web-only chrome. */
+export const isWeb = !window.api
+
 /**
  * Transport adapter: inside Electron the preload bridge exposes window.api; in
  * a plain browser (web deployment) the same channels are served by
@@ -85,6 +88,8 @@ export const api = {
     ),
 
   refreshCharacter: (playerId: string) => call<void>('app:refreshCharacter', playerId),
+  getCacheStats: () => call<{ rows: number; bytes: number }>('app:cache:stats'),
+  clearCache: () => call<number>('app:cache:clear'),
   getRecentSearches: () => call<RecentSearch[]>('app:recentSearches:get'),
   addRecentSearch: (entry: RecentSearch) => call<void>('app:recentSearches:add', entry),
   getFavorites: () => call<FavoritePlayer[]>('app:favorites:get'),
@@ -100,8 +105,6 @@ export const api = {
   getCommentedPlayerIds: () => call<string[]>('app:comments:playerIds'),
   getWeights: () => call<RankingWeights>('app:weights:get'),
   setWeights: (w: RankingWeights) => call<void>('app:weights:set', w),
-  getScoreRange: () => call<import('@shared/types').ScoreRange>('app:scoreRange:get'),
-  setScoreRange: (r: import('@shared/types').ScoreRange) => call<void>('app:scoreRange:set', r),
   getRegion: () => call<Region>('app:region:get'),
   setRegion: (r: Region) => call<void>('app:region:set', r)
 }

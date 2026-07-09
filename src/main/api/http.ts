@@ -1,6 +1,9 @@
 import type { ApiError } from '@shared/types'
 import { AppError, httpError } from './errors'
 
+/** Hard cap per request — a hung upstream socket must not spin a query forever. */
+const REQUEST_TIMEOUT_MS = 30_000
+
 export async function fetchJson<T>(
   url: string,
   source: ApiError['source'],
@@ -9,12 +12,16 @@ export async function fetchJson<T>(
 ): Promise<T> {
   let res: Response
   try {
-    res = await fetch(url, init)
+    res = await fetch(url, { signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS), ...init })
   } catch (err) {
+    const e = err as Error
+    const timedOut = e.name === 'TimeoutError' || e.name === 'AbortError'
     throw new AppError(
       'NETWORK',
       source,
-      `Could not reach ${source} — check your internet connection. (${(err as Error).message})`
+      timedOut
+        ? `${source} did not answer within ${REQUEST_TIMEOUT_MS / 1000}s — try again.`
+        : `Could not reach ${source} — check your internet connection. (${e.message})`
     )
   }
   if (!res.ok) throw httpError(res.status, source, context)

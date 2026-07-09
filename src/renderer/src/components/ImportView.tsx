@@ -36,11 +36,15 @@ function ResolveCell({
     retry: false
   })
 
+  // keyed on the player id too: editing the realm to one whose rio profile is
+  // already cached answers with isSuccess ALREADY true (no false→true flip),
+  // and without the id in the deps the row would show ✓ yet never resolve
+  const keyId = key ? `${key.region}/${key.realm}/${key.name}` : null
   useEffect(() => {
     if (key && rio.isSuccess) onResolved(key, true)
     if (key && rio.isError) onResolved(key, false)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [rio.isSuccess, rio.isError])
+  }, [rio.isSuccess, rio.isError, keyId])
 
   if (!realmSlug)
     return <span className="text-[11px] text-amber-400">unknown realm — check the spelling</span>
@@ -50,7 +54,11 @@ function ResolveCell({
       rio.error instanceof ApiFailure && rio.error.error.code === 'NOT_FOUND'
         ? 'not found on this realm'
         : 'lookup failed'
-    return <span className="text-[11px] text-red-400">✕ {msg}</span>
+    return (
+      <span className="text-[11px] text-red-400">
+        ✕ {msg} <span className="text-zinc-600">— excluded from Rank</span>
+      </span>
+    )
   }
   const p = rio.data!
   const score = p.scoresBySeason[0]?.scores.all ?? 0
@@ -194,14 +202,16 @@ export function ImportView({
         .filter((r) => r.include && resolved[r.id])
         .map((r) => resolved[r.id]!)
     : []
-  // included rows that didn't resolve go to Compare as placeholder cards
+  // rows never attempted (no realm typed, ambiguous search) go to Compare as
+  // placeholders; rows that FAILED a lookup (resolved === null) are excluded —
+  // a red ✕ must not silently inflate the Rank count
   const pendingNames = rows
-    ? [...new Set(rows.filter((r) => r.include && !resolved[r.id]).map((r) => r.name))]
+    ? [...new Set(rows.filter((r) => r.include && !(r.id in resolved)).map((r) => r.name))]
     : []
 
   return (
     <div className="space-y-4 p-5">
-      <Card title="Import Group Finder screenshot">
+      <Card title="Import Group Finder screenshot" className="rise rise-1">
         <div
           onDragOver={(e) => e.preventDefault()}
           onDrop={(e) => {
@@ -216,7 +226,7 @@ export function ImportView({
               <div className="font-display text-[12px] tracking-[0.18em] text-gold-300 uppercase">
                 Reading screenshot…
               </div>
-              <p className="mt-1 text-[11px] text-zinc-600">
+              <p className="mt-1 text-[12px] text-zinc-600">
                 First run downloads OCR language data (~15 MB), later runs are instant.
               </p>
             </>
@@ -237,7 +247,7 @@ export function ImportView({
                   />
                 </label>
               </p>
-              <p className="mt-1.5 max-w-lg text-center text-[11px] leading-relaxed text-zinc-600">
+              <p className="mt-1.5 max-w-lg text-center text-[12px] leading-relaxed text-zinc-600">
                 Cross-realm applicants ("Name-Realm") resolve directly. Name-only applicants are
                 matched via character search in your region — a single exact match resolves
                 automatically, several offer a pick, and anything left can be resolved on the
@@ -252,6 +262,7 @@ export function ImportView({
       {rows && (
         <Card
           title={`Detected applicants (${rows.filter((r) => r.include).length})`}
+          className="rise rise-1"
           aside={
             <Button
               variant="primary"
@@ -326,7 +337,7 @@ export function ImportView({
               })}
             </ul>
           )}
-          <p className="mt-3 text-[10.5px] text-zinc-600">
+          <p className="mt-3 text-[12px] text-zinc-600">
             OCR is imperfect — fix any garbled names inline. Only rows with a green check are ranked.
           </p>
         </Card>

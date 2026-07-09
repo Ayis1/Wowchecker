@@ -20,7 +20,7 @@ export function HoverTip({
     <span className="group/help relative inline-flex">
       {children}
       <span
-        className={`pointer-events-none absolute top-full z-50 mt-1.5 w-72 rounded-md border border-line-strong bg-ink-850 p-2.5 text-left font-sans text-[11px] leading-relaxed font-normal tracking-normal normal-case text-zinc-300 normal-nums opacity-0 shadow-xl shadow-black/50 transition-opacity duration-100 group-hover/help:opacity-100 ${
+        className={`pointer-events-none absolute top-full z-50 mt-1.5 w-72 rounded-md border border-line-strong bg-ink-850 p-2.5 text-left font-sans text-[12px] leading-relaxed font-normal tracking-normal normal-case text-zinc-300 normal-nums opacity-0 shadow-xl shadow-black/50 transition-opacity duration-100 group-hover/help:opacity-100 ${
           align === 'right' ? 'right-0' : 'left-1/2 -translate-x-1/2'
         }`}
       >
@@ -37,10 +37,11 @@ export function HoverTip({
 export function HelpTip({ text, align = 'center' }: { text: string; align?: 'center' | 'right' }): React.JSX.Element {
   return (
     <HoverTip tip={text} align={align}>
-      {/* pt-px + leading-none optically center the glyph; tracking-normal kills
-          inherited letter-spacing (Card titles use tracking-[0.14em], which adds
-          phantom space after the "?" and shoves it left of center) */}
-      <span className="flex h-3.5 w-3.5 cursor-help items-center justify-center rounded-full border border-line-strong pt-px font-sans text-[9px] font-medium leading-none tracking-normal text-zinc-500 transition-colors group-hover/help:border-gold-400/50 group-hover/help:text-gold-300">
+      {/* pb-px + leading-none optically center the glyph (it rendered too low
+          with pt-px); tracking-normal kills inherited letter-spacing (Card
+          titles use tracking-[0.14em], which adds phantom space after the "?"
+          and shoves it left of center) */}
+      <span className="flex h-3.5 w-3.5 cursor-help items-center justify-center rounded-full border border-line-strong pb-px font-sans text-[9px] font-medium leading-none tracking-normal text-zinc-500 transition-colors group-hover/help:border-gold-400/50 group-hover/help:text-gold-300">
         ?
       </span>
     </HoverTip>
@@ -94,24 +95,27 @@ export function SortTh<K extends string>({
   k,
   sort,
   onSort,
-  align = 'right',
+  align = 'left',
   className = ''
 }: {
   label: string
   k: K
   sort: SortState<K> | null
   onSort: (key: K) => void
+  /** default left: values sit directly under the header text (incl. numbers) */
   align?: 'left' | 'center' | 'right'
   className?: string
 }): React.JSX.Element {
   const active = sort?.key === k
   const alignCls = align === 'left' ? 'text-left' : align === 'center' ? 'text-center' : 'text-right'
+  const justify = align === 'left' ? 'justify-start' : align === 'center' ? 'justify-center' : 'justify-end'
   return (
-    <th className={`pb-2 ${alignCls} ${className}`}>
+    <th className={`pb-1 ${alignCls} ${className}`}>
+      {/* full-width button + padding: the whole header cell is the sort hitbox */}
       <button
         onClick={() => onSort(k)}
         title="Sort by this column"
-        className={`inline-flex items-baseline gap-1 uppercase transition-colors ${
+        className={`flex w-full items-baseline gap-1 py-1.5 uppercase transition-colors ${justify} ${
           active ? 'text-gold-300' : 'hover:text-zinc-400'
         }`}
       >
@@ -129,7 +133,7 @@ export function SortTh<K extends string>({
 /** Skeleton for a row of Stat tiles — same grid the loaded stats use. */
 export function StatRowSkeleton({ count }: { count: number }): React.JSX.Element {
   return (
-    <div className="grid gap-3" style={{ gridTemplateColumns: `repeat(${count}, minmax(0, 1fr))` }}>
+    <div className="stat-skel" style={{ ['--cols' as string]: count } as React.CSSProperties}>
       {Array.from({ length: count }).map((_, i) => (
         <div key={i} className="rounded-lg border border-line bg-ink-800 px-4 py-3">
           <Skeleton className="h-2.5 w-20" />
@@ -303,7 +307,7 @@ export function EmptyState({ title, hint }: { title: string; hint?: string }): R
   return (
     <div className="flex flex-col items-center justify-center rounded-lg border border-dashed border-line-strong py-10 text-center">
       <p className="text-sm text-zinc-400">{title}</p>
-      {hint && <p className="mt-1 max-w-sm text-[11.5px] text-zinc-600">{hint}</p>}
+      {hint && <p className="mt-1 max-w-sm text-[12px] text-zinc-500">{hint}</p>}
     </div>
   )
 }

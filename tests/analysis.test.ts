@@ -2,7 +2,14 @@ import { describe, expect, it } from 'vitest'
 import type { RioRun, WclKeyRun, WclRankTimelinePoint } from '@shared/types'
 import { DEFAULT_WEIGHTS } from '@shared/types'
 import { computeAbandonStats } from '@shared/analysis/abandon'
-import { dungeonParseStats, levelParseStats, peakFights } from '@shared/analysis/dungeons'
+import {
+  dungeonParseStats,
+  levelParseStats,
+  peakBestParses,
+  peakBracketProfile,
+  peakConsistency,
+  peakFights
+} from '@shared/analysis/dungeons'
 import { computeReliability, mergeVisibleRuns } from '@shared/analysis/reliability'
 import { parseTrend, stddev, weeklyBuckets } from '@shared/analysis/trends'
 import { computeRanking } from '@shared/analysis/ranking'
@@ -214,34 +221,20 @@ describe('computeRanking', () => {
     )
     expect(hi.score).toBeGreaterThan(lo.score)
   })
-  it('maps the M+ score onto the configured consideration range', () => {
+  it('M+ score uses the fixed top-heavy 0–4500 curve', () => {
     const at = (score: number) =>
       computeRanking(
-        {
-          mythicPlusScore: score,
-          reliability: null,
-          abandon: null,
-          wclMedianParse: null,
-          parseTrend: null,
-          scoreRange: { min: 3500, max: 4300 }
-        },
+        { mythicPlusScore: score, reliability: null, abandon: null, wclMedianParse: null, parseTrend: null },
         DEFAULT_WEIGHTS
-      ).factors.find((f) => f.key === 'mythicPlusScore')!.value
-    expect(at(3400)).toBe(0) // below min: not even considered
-    expect(at(3500)).toBe(0)
-    expect(at(3900)).toBe(50) // midpoint
-    expect(at(4300)).toBe(100)
-    expect(at(4600)).toBe(100) // above max: maxed out
-  })
-
-  it('falls back to the default range when the range is missing or inverted', () => {
-    const value = (scoreRange?: { min: number; max: number }) =>
-      computeRanking(
-        { mythicPlusScore: 1900, reliability: null, abandon: null, wclMedianParse: null, parseTrend: null, scoreRange },
-        DEFAULT_WEIGHTS
-      ).factors.find((f) => f.key === 'mythicPlusScore')!.value
-    expect(value(undefined)).toBe(50) // 1900/3800 on the default 0–3800 range
-    expect(value({ min: 4000, max: 3000 })).toBe(50) // inverted → default
+      ).factors.find((f) => f.key === 'mythicPlusScore')!.value!
+    expect(at(4500)).toBe(100)
+    expect(at(4800)).toBe(100) // capped
+    expect(at(0)).toBe(0)
+    expect(at(4000)).toBeCloseTo(100 * Math.pow(4000 / 4500, 2.5), 5)
+    // the whole point: 4.3k must be worth a LOT more than 4.0k
+    expect(at(4300) - at(4000)).toBeGreaterThan(10)
+    // and mid ratings sit mid-low, not near the top
+    expect(at(3500)).toBeLessThan(60)
   })
 
   it('fewer deaths and more interrupts in best keys score higher', () => {
@@ -272,6 +265,62 @@ describe('computeRanking', () => {
       DEFAULT_WEIGHTS
     )
     expect(missing.factors.find((f) => f.key === 'bestKeyDeaths')!.value).toBeNull()
+  })
+
+  it('peak-parse bracket mix: orange-heavy beats grey-heavy, small samples excluded', () => {
+    const pt = (rankPercent: number, level = 20): WclRankTimelinePoint => ({
+      startTime: NOW,
+      rankPercent,
+      amount: 1e6,
+      spec: null,
+      encounterId: 1,
+      encounterName: 'X',
+      keystoneLevel: level,
+      reportCode: null,
+      fightId: null
+    })
+    const rank = (percents: number[]) =>
+      computeRanking(
+        {
+          mythicPlusScore: null,
+          reliability: null,
+          abandon: null,
+          wclMedianParse: null,
+          parseTrend: null,
+          bracketProfile: peakBracketProfile(percents.map((p) => pt(p)))
+        },
+        DEFAULT_WEIGHTS
+      ).factors.find((f) => f.key === 'parseBrackets')!
+    expect(rank([96, 97, 98, 99, 95]).value).toBe(100) // all orange
+    expect(rank([5, 10, 3, 20, 8]).value).toBe(0) // all grey
+    expect(rank([96, 96, 5, 5, 60]).value!).toBeCloseTo((100 + 100 + 0 + 0 + 55) / 5)
+    expect(rank([96, 97]).value).toBeNull() // < 5 parses → no judgement
+    // only PEAK-level parses count: 4 at peak (level 20) + lows at 15 don't reach the sample
+    const mixed = peakBracketProfile([pt(96), pt(96), pt(96), pt(96), pt(5, 15), pt(5, 15)])
+    expect(mixed!.total).toBe(4)
+
+    // peakBestParses: ONE best parse per dungeon at the rio best-run level —
+    // a junk depleted log at a HIGHER key must not become the anchor
+    const withJunk = [
+      pt(100, 25), pt(60, 25), // real best key: best parse 100
+      pt(2, 26) // depleted higher log — ignored when rio says best is +25
+    ]
+    const anchored = peakBestParses(withJunk, [{ dungeon: 'X', mythicLevel: 25 }])
+    expect(anchored).toHaveLength(1)
+    expect(anchored[0].rankPercent).toBe(100)
+    // without a rio run it falls back to the highest logged level
+    const fallback = peakBestParses(withJunk, [])
+    expect(fallback[0].rankPercent).toBe(2)
+
+    // peak consistency = share of near-peak parses that hit blue (≥50); wild
+    // low-key parses must NOT count, and volume alone must not hurt
+    const steadyAtPeak = peakConsistency([
+      pt(80, 20), pt(82, 20), pt(81, 19), pt(79, 18), pt(30, 18),
+      pt(5, 10), pt(95, 10) // low-key parses excluded from the pool
+    ])
+    expect(steadyAtPeak!.count).toBe(5)
+    expect(steadyAtPeak!.share).toBeCloseTo(4 / 5)
+    expect(peakConsistency([pt(80), pt(80), pt(80)])).toBeNull() // < 5 → no judgement
   })
 
   it('abandoning keys lowers the score', () => {
@@ -313,12 +362,12 @@ describe('playerTags', () => {
     Array.from({ length: 10 }, (_, i) => run((i + 1) * 0.5, 20, upgrades))
 
   it('returns no tags without data', () => {
-    expect(playerTags({ reliability: null, abandon: null, trend: null }, NOW)).toEqual([])
+    expect(playerTags({ reliability: null, trend: null }, NOW)).toEqual([])
   })
 
   it('tags reliable, active timers as good', () => {
     const tags = playerTags(
-      { reliability: computeReliability(manyRuns(1), NOW), abandon: null, trend: null },
+      { reliability: computeReliability(manyRuns(1), NOW), trend: null },
       NOW
     )
     const labels = tags.map((t) => t.label)
@@ -330,7 +379,7 @@ describe('playerTags', () => {
   it('tags depleting and inactivity as bad', () => {
     const stale = [run(20, 20, 0), ...Array.from({ length: 9 }, (_, i) => run(21 + i, 20, 0))]
     const tags = playerTags(
-      { reliability: computeReliability(stale, NOW), abandon: null, trend: null },
+      { reliability: computeReliability(stale, NOW), trend: null },
       NOW
     )
     const labels = tags.map((t) => t.label)
@@ -338,34 +387,8 @@ describe('playerTags', () => {
     expect(labels).toContain('Inactive 2w+')
   })
 
-  it('needs a minimum sample before judging abandonment', () => {
-    const keyRun = (completed: boolean): WclKeyRun => ({
-      reportCode: 'x',
-      dungeon: 'D',
-      encounterId: 1,
-      keystoneLevel: 20,
-      completed,
-      timed: completed ? true : null,
-      startTime: NOW
-    })
-    const few = playerTags(
-      { reliability: null, abandon: computeAbandonStats([keyRun(false), keyRun(false)]), trend: null },
-      NOW
-    )
-    expect(few).toEqual([])
-    const many = playerTags(
-      {
-        reliability: null,
-        abandon: computeAbandonStats([keyRun(false), keyRun(false), keyRun(true), keyRun(true), keyRun(true)]),
-        trend: null
-      },
-      NOW
-    )
-    expect(many.map((t) => t.label)).toContain('Abandons keys')
-  })
-
   it('tags deaths/interrupts on peak keys with min-sample and healer guards', () => {
-    const base = { reliability: null, abandon: null, trend: null }
+    const base = { reliability: null, trend: null }
     // clean, kick-happy player
     const clean = playerTags(
       { ...base, bestKeyFights: { fights: 8, avgDeaths: 0.2, avgInterrupts: 22 }, role: 'dps' },
@@ -406,7 +429,15 @@ describe('playerTags', () => {
       reportCode: null,
       fightId: null
     }))
-    const tags = playerTags({ reliability: null, abandon: null, trend: parseTrend(pts) }, NOW)
+    const tags = playerTags(
+      {
+        reliability: null,
+        trend: parseTrend(pts),
+        // 90% blue+ near peak → "Consistent" good tag alongside the bad trend tag
+        peakConsistency: { share: 0.9, count: 12 }
+      },
+      NOW
+    )
     expect(tags.length).toBeGreaterThan(1)
     const firstBad = tags.findIndex((t) => t.tone === 'bad')
     const lastGood = tags.map((t) => t.tone).lastIndexOf('good')

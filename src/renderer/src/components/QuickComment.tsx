@@ -28,7 +28,7 @@ export function QuickComment({
 
   return (
     <div
-      className="absolute top-full right-0 z-50 mt-1.5 w-72 rounded-lg border border-line-strong bg-ink-850 p-3 shadow-xl shadow-black/50"
+      className="pop absolute top-full right-0 z-50 mt-1.5 w-72 rounded-lg border border-line-strong bg-ink-850 p-3 shadow-xl shadow-black/50"
       onClick={(e) => e.stopPropagation()}
     >
       <div className="mb-1.5 font-display text-[10px] font-semibold tracking-[0.14em] text-zinc-500 uppercase">

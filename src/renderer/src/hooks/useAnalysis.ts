@@ -2,7 +2,7 @@ import { useMemo } from 'react'
 import type { CharacterKey, WclMetric } from '@shared/types'
 import { DEFAULT_WEIGHTS } from '@shared/types'
 import { computeAbandonStats } from '@shared/analysis/abandon'
-import { dungeonParseStats, peakFights } from '@shared/analysis/dungeons'
+import { bracketMix, peakBestParses, peakConsistency } from '@shared/analysis/dungeons'
 import { computeReliability, mergeVisibleRuns } from '@shared/analysis/reliability'
 import { mean, median, parseTrend } from '@shared/analysis/trends'
 import { computeRanking } from '@shared/analysis/ranking'
@@ -15,7 +15,6 @@ import {
   useKeyRuns,
   useParseTimeline,
   useRioProfile,
-  useScoreRange,
   useWeights
 } from './queries'
 
@@ -52,10 +51,22 @@ export function useAnalysis(charKey: CharacterKey | null) {
   )
   const keyRuns = useKeyRuns(character.data ? charKey : null)
   const { weights, saveWeights } = useWeights()
-  const { scoreRange } = useScoreRange()
 
-  // deaths/interrupts on the best-parse fight of each dungeon's peak key
-  const peak = useMemo(() => (timeline.data ? peakFights(timeline.data) : null), [timeline.data])
+  // ONE best parse per dungeon at its best-key level (rio best run's level,
+  // falling back to max logged) — the same points the scouting table shows.
+  // Headline metrics, brackets and deaths/kicks all anchor here so a stray
+  // depleted log at a higher key can't poison them.
+  const peakBest = useMemo(
+    () => (timeline.data ? peakBestParses(timeline.data, rio.data?.bestRuns ?? []) : null),
+    [timeline.data, rio.data]
+  )
+  const peak = useMemo(
+    () =>
+      peakBest
+        ?.filter((p) => p.reportCode && p.fightId != null)
+        .map((p) => ({ reportCode: p.reportCode!, fightId: p.fightId! })) ?? null,
+    [peakBest]
+  )
   const fightStats = useFightStats(character.data && peak?.length ? charKey : null, peak)
 
   const visibleRuns = useMemo(
@@ -81,8 +92,7 @@ export function useAnalysis(charKey: CharacterKey | null) {
     const wclMedian = timeline.data?.length
       ? median(timeline.data.map((p) => p.rankPercent))
       : null
-    const perDungeon = timeline.data ? dungeonParseStats(timeline.data) : []
-    const bestParseAvg = perDungeon.length ? mean(perDungeon.map((d) => d.best)) : null
+    const bestParseAvg = peakBest?.length ? mean(peakBest.map((p) => p.rankPercent)) : null
     const bestKeyFights = fightStats.data?.length
       ? {
           fights: fightStats.data.length,
@@ -92,6 +102,9 @@ export function useAnalysis(charKey: CharacterKey | null) {
             fightStats.data.reduce((a, f) => a + f.interrupts, 0) / fightStats.data.length
         }
       : null
+    // bracket mix over the 8 per-dungeon best parses only (not every repeat)
+    const bracketProfile = peakBest?.length ? bracketMix(peakBest) : null
+    const peakCons = timeline.data ? peakConsistency(timeline.data) : null
     const ranking = computeRanking(
       {
         mythicPlusScore: score,
@@ -100,7 +113,8 @@ export function useAnalysis(charKey: CharacterKey | null) {
         wclMedianParse: wclMedian,
         parseTrend: trend,
         bestKeyFights,
-        scoreRange
+        bracketProfile,
+        peakConsistency: peakCons
       },
       weights ?? DEFAULT_WEIGHTS
     )
@@ -117,13 +131,13 @@ export function useAnalysis(charKey: CharacterKey | null) {
       : null
     const tags = playerTags({
       reliability,
-      abandon,
       trend,
       bestKeyFights,
+      peakConsistency: peakCons,
       role: character.data?.role ?? null
     })
-    return { reliability, abandon, trend, score, wclMedian, bestParseAvg, ranking, summary, tags }
-  }, [visibleRuns, keyRuns.data, timeline.data, rio.data, fightStats.data, scoreRange, weights, character.data, metrics.label])
+    return { reliability, abandon, trend, score, wclMedian, bestParseAvg, bestKeyFights, ranking, summary, tags }
+  }, [visibleRuns, keyRuns.data, timeline.data, rio.data, peakBest, fightStats.data, weights, character.data, metrics.label])
 
   // true while ANY data source is still on its first load — ranking/summary
   // numbers keep shifting until this settles
@@ -140,8 +154,10 @@ export function useAnalysis(charKey: CharacterKey | null) {
   // the reports scan) with a completely empty parse timeline is that outage —
   // a player who logs runs always has ranks. Cached players are unaffected
   // (outage armor in the main process serves their previous data).
+  // isSuccess (not just !isLoading): a timeline ERROR also leaves data empty,
+  // and a network failure must not masquerade as a WCL rankings outage
   const wclDegraded =
-    !timeline.isLoading &&
+    timeline.isSuccess &&
     !keyRuns.isLoading &&
     (timeline.data?.length ?? 0) === 0 &&
     (keyRuns.data?.length ?? 0) > 0
@@ -157,7 +173,6 @@ export function useAnalysis(charKey: CharacterKey | null) {
     visibleRuns,
     weights,
     saveWeights,
-    scoreRange,
     settling,
     wclDegraded,
     ...analysis

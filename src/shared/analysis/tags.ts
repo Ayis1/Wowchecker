@@ -1,4 +1,5 @@
-import type { AbandonStats, ReliabilityStats, Role } from '../types'
+import type { ReliabilityStats, Role } from '../types'
+import type { PeakConsistency } from './dungeons'
 import type { BestKeyFightSummary } from './ranking'
 import type { ParseTrend } from './trends'
 
@@ -19,16 +20,17 @@ const DAY_MS = 86_400_000
 export function playerTags(
   input: {
     reliability: ReliabilityStats | null
-    abandon: AbandonStats | null
     trend: ParseTrend | null
     /** deaths/interrupts over peak-key logs (optional — older callers) */
     bestKeyFights?: BestKeyFightSummary | null
+    /** share of near-peak parses ≥ blue — basis of Consistent/Streaky */
+    peakConsistency?: PeakConsistency | null
     /** used to skip kick-shaming healers, who rarely hold interrupt duty */
     role?: Role | null
   },
   now = Date.now()
 ): PlayerTag[] {
-  const { reliability, abandon, trend, bestKeyFights, role } = input
+  const { reliability, trend, bestKeyFights, peakConsistency, role } = input
   const tags: PlayerTag[] = []
 
   if (reliability && reliability.sampleSize >= 8) {
@@ -62,20 +64,9 @@ export function playerTags(
       })
   }
 
-  if (abandon && abandon.totalRuns >= 5) {
-    if (abandon.abandonRate <= 0.1)
-      tags.push({
-        label: 'Rarely abandons',
-        tone: 'good',
-        detail: `${abandon.abandoned} of ${abandon.totalRuns} logged keys abandoned midway`
-      })
-    else if (abandon.abandonRate >= 0.3)
-      tags.push({
-        label: 'Abandons keys',
-        tone: 'bad',
-        detail: `${abandon.abandoned} of ${abandon.totalRuns} logged keys abandoned midway (${Math.round(abandon.abandonRate * 100)}%)`
-      })
-  }
+  // NOTE: no abandon-based tags — the WCL-report reconstruction is too
+  // incomplete a dataset to badge a player with (stat stays visible elsewhere,
+  // clearly labeled "logged runs only").
 
   if (trend && trend.count >= 10) {
     if (trend.overallAvg >= 75)
@@ -102,30 +93,37 @@ export function playerTags(
         tone: 'bad',
         detail: `Recent parses ${Math.abs(trend.delta).toFixed(1)} percentile points below the earlier period`
       })
-    if (trend.consistency <= 12)
+  }
+
+  // delivery reliability near peak keys (share of parses ≥ blue) — NOT stddev,
+  // which unfairly labels volume loggers streaky
+  if (peakConsistency && peakConsistency.count >= 10) {
+    const pctBlue = Math.round(peakConsistency.share * 100)
+    if (peakConsistency.share >= 0.85)
       tags.push({
         label: 'Consistent',
         tone: 'good',
-        detail: `Parse std deviation ±${trend.consistency.toFixed(1)} — steady performer`
+        detail: `${pctBlue}% of ${peakConsistency.count} near-peak parses were blue or better`
       })
-    else if (trend.consistency >= 28)
+    else if (peakConsistency.share < 0.5)
       tags.push({
         label: 'Streaky',
         tone: 'bad',
-        detail: `Parse std deviation ±${trend.consistency.toFixed(1)} — big swings between runs`
+        detail: `Only ${pctBlue}% of ${peakConsistency.count} near-peak parses reached blue`
       })
   }
 
   // deaths/interrupts across the best-parse log of each dungeon's peak key
   if (bestKeyFights && bestKeyFights.fights >= 5) {
     const { fights, avgDeaths, avgInterrupts } = bestKeyFights
-    if (avgDeaths <= 0.5)
+    // < 0.5 → rarely dies · 0.5–1 → no tag · > 1 → dies a lot
+    if (avgDeaths < 0.5)
       tags.push({
         label: 'Rarely dies',
         tone: 'good',
         detail: `${avgDeaths.toFixed(1)} deaths per run across ${fights} peak-key logs`
       })
-    else if (avgDeaths >= 1.75)
+    else if (avgDeaths > 1)
       tags.push({
         label: 'Dies a lot',
         tone: 'bad',

@@ -69,7 +69,7 @@ export function ChipGroup<T>({
   onChange,
   size = 'sm'
 }: {
-  options: { key: string; label: string; value: T }[]
+  options: { key: string; label: string; value: T; title?: string }[]
   value: T
   onChange: (v: T) => void
   size?: ButtonSize
@@ -81,7 +81,8 @@ export function ChipGroup<T>({
         <button
           key={o.key}
           onClick={() => onChange(o.value)}
-          className={`rounded-md font-display font-semibold tracking-[0.12em] uppercase transition-colors ${pad} ${
+          title={o.title}
+          className={`whitespace-nowrap rounded-md font-display font-semibold tracking-[0.12em] uppercase transition-colors ${pad} ${
             value === o.value ? 'bg-gold-400/15 text-gold-300' : 'text-zinc-500 hover:text-zinc-300'
           }`}
         >

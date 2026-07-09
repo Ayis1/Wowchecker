@@ -24,32 +24,65 @@ export function TrendsTab({ charKey }: { charKey: CharacterKey }): React.JSX.Ele
 
   const [frame, setFrame] = useState<Timeframe>('season')
   const [minLevel, setMinLevel] = useState<number | null>(null)
+  const [dungeonId, setDungeonId] = useState<number | null>(null)
 
   const cutoffDays = TIMEFRAMES.find(([k]) => k === frame)![2]
   const cutoff = cutoffDays != null ? Date.now() - cutoffDays * 86_400_000 : null
+
+  // dungeons present in the timeline (M+ parses only), for the dungeon filter
+  const normName = (s: string): string => s.toLowerCase().replace(/[^a-z0-9]/g, '')
+  const dungeons = useMemo(() => {
+    const seen = new Map<number, string>()
+    for (const p of timeline.data ?? []) {
+      if (p.keystoneLevel != null && !seen.has(p.encounterId)) seen.set(p.encounterId, p.encounterName)
+    }
+    return [...seen.entries()]
+      .map(([id, name]) => ({ id, name }))
+      .sort((a, b) => a.name.localeCompare(b.name))
+  }, [timeline.data])
+  const dungeonName = dungeonId != null ? dungeons.find((d) => d.id === dungeonId)?.name : null
+
+  // chips show ABBREVIATIONS (full names wrapped to two lines): raider.io's
+  // official short_name when a run of that dungeon is visible, else initials
+  const rioShortNames = useMemo(() => {
+    const m = new Map<string, string>()
+    for (const r of visibleRuns) if (r.shortName) m.set(normName(r.dungeon), r.shortName)
+    return m
+  }, [visibleRuns])
+  const abbrev = (name: string): string => {
+    const short = rioShortNames.get(normName(name))
+    if (short) return short
+    const words = name.split(/[\s\-']+/).filter((w) => w && !/^(of|the|de|la)$/i.test(w))
+    return words.length > 1
+      ? words.map((w) => w[0]).join('').toUpperCase()
+      : name.slice(0, 2).toUpperCase()
+  }
 
   const filteredPoints = useMemo(
     () =>
       (timeline.data ?? []).filter(
         (p) =>
           (cutoff == null || p.startTime >= cutoff) &&
-          (minLevel == null || (p.keystoneLevel != null && p.keystoneLevel >= minLevel))
+          (minLevel == null || (p.keystoneLevel != null && p.keystoneLevel >= minLevel)) &&
+          (dungeonId == null || p.encounterId === dungeonId)
       ),
-    [timeline.data, cutoff, minLevel]
+    [timeline.data, cutoff, minLevel, dungeonId]
   )
   const filteredRuns = useMemo(
     () =>
       visibleRuns.filter(
         (r) =>
           (cutoff == null || new Date(r.completedAt).getTime() >= cutoff) &&
-          (minLevel == null || r.mythicLevel >= minLevel)
+          (minLevel == null || r.mythicLevel >= minLevel) &&
+          // rio runs carry dungeon NAMES — match the WCL encounter name normalized
+          (dungeonName == null || normName(r.dungeon) === normName(dungeonName))
       ),
-    [visibleRuns, cutoff, minLevel]
+    [visibleRuns, cutoff, minLevel, dungeonName]
   )
 
   const weeks = frame === '2w' ? 2 : frame === '1m' ? 5 : frame === 'season' ? 10 : 26
   const buckets = useMemo(() => weeklyBuckets(filteredRuns, weeks), [filteredRuns, weeks])
-  const filtered = cutoff != null || minLevel != null
+  const filtered = cutoff != null || minLevel != null || dungeonId != null
 
   // summary cards follow the SAME filters as the charts — never season-wide
   // numbers next to a filtered chart
@@ -69,7 +102,7 @@ export function TrendsTab({ charKey }: { charKey: CharacterKey }): React.JSX.Ele
       )}
 
       {/* filter chips — instant, apply to the charts below */}
-      <div className="rise rise-1 flex items-center gap-3">
+      <div className="rise rise-1 flex flex-wrap items-center gap-3">
         <ChipGroup
           options={TIMEFRAMES.map(([key, label]) => ({ key, label, value: key as Timeframe }))}
           value={frame}
@@ -84,6 +117,21 @@ export function TrendsTab({ charKey }: { charKey: CharacterKey }): React.JSX.Ele
           value={minLevel}
           onChange={setMinLevel}
         />
+        {dungeons.length > 1 && (
+          <ChipGroup
+            options={[
+              { key: 'all', label: 'All dungeons', value: null as number | null },
+              ...dungeons.map((d) => ({
+                key: String(d.id),
+                label: abbrev(d.name),
+                title: d.name,
+                value: d.id as number | null
+              }))
+            ]}
+            value={dungeonId}
+            onChange={setDungeonId}
+          />
+        )}
         {filtered && (
           <span className="text-[11px] text-zinc-600">
             {filteredPoints.length} parses · {filteredRuns.length} runs in filter
@@ -91,7 +139,7 @@ export function TrendsTab({ charKey }: { charKey: CharacterKey }): React.JSX.Ele
         )}
       </div>
 
-      <div className="rise rise-1 grid grid-cols-4 gap-3">
+      <div className="rise rise-1 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Stat
           label="Parse Trend"
           help="Warcraft Logs parses (percentile vs the same key level) split into earlier two-thirds and recent third; the delta is recent average minus earlier average. Follows the filters above."
@@ -142,7 +190,7 @@ export function TrendsTab({ charKey }: { charKey: CharacterKey }): React.JSX.Ele
       <Card
         title={`${metrics.label} Parse Percentile Over Time — Mythic+`}
         className="rise rise-2"
-        aside={<span className="text-[10.5px] text-zinc-600">dots: individual runs · line: rolling average</span>}
+        aside={<span className="text-[11.5px] text-zinc-600">dots: individual runs · line: rolling average</span>}
       >
         {timeline.isLoading ? (
           <Skeleton className="h-[260px]" />
@@ -166,12 +214,12 @@ export function TrendsTab({ charKey }: { charKey: CharacterKey }): React.JSX.Ele
         )}
       </Card>
 
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
         <Card
           title="Keys Per Week"
           className="rise rise-3"
           aside={
-            <span className="flex items-center gap-3 text-[10.5px] text-zinc-500">
+            <span className="flex items-center gap-3 text-[11.5px] text-zinc-500">
               <span className="flex items-center gap-1">
                 <span className="inline-block h-2 w-2 rounded-sm bg-emerald-400" /> timed
               </span>
@@ -186,7 +234,7 @@ export function TrendsTab({ charKey }: { charKey: CharacterKey }): React.JSX.Ele
           ) : (
             <>
               <WeeklyKeysChart buckets={buckets} />
-              <p className="mt-2 text-[10.5px] text-zinc-600">
+              <p className="mt-2 text-[12px] text-zinc-600">
                 Counts only the runs exposed by the Raider.IO public API — real weekly totals may be higher.
               </p>
             </>

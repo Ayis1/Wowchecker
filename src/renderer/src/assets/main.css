@@ -111,6 +111,36 @@ textarea {
 .rise-4 { animation-delay: 0.22s; }
 .rise-5 { animation-delay: 0.28s; }
 
+/* stat-tile skeleton grid — mirrors the loaded cards' responsive columns
+   (2 → 3 → all), --cols set inline by StatRowSkeleton */
+.stat-skel {
+  display: grid;
+  gap: 0.75rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+@media (min-width: 640px) {
+  .stat-skel { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (min-width: 1024px) {
+  .stat-skel { grid-template-columns: repeat(var(--cols, 4), minmax(0, 1fr)); }
+}
+
+/* quick pop-in for dropdowns, popovers and inline expanders */
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.pop {
+  animation: pop-in 0.14s cubic-bezier(0.16, 1, 0.3, 1) both;
+  transform-origin: top center;
+}
+
 @keyframes shimmer {
   from { background-position: 200% 0; }
   to { background-position: -200% 0; }

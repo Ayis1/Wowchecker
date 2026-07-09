@@ -4,7 +4,7 @@ import { parseColorText, scoreColor } from '@shared/wow'
 import { isTimed } from '@shared/analysis/reliability'
 import type { LevelParseStats } from '@shared/analysis/dungeons'
 import { levelParseStats } from '@shared/analysis/dungeons'
-import { capitalize, fmtDuration, fmtPct, fmtRelative } from '../../format'
+import { fmtDuration, fmtPct, fmtRelative } from '../../format'
 import { useAnalysis } from '../../hooks/useAnalysis'
 import { useFightStats } from '../../hooks/queries'
 import {
@@ -79,7 +79,8 @@ interface ScoutRow {
 }
 
 export function MythicPlusTab({ charKey }: { charKey: CharacterKey }): React.JSX.Element {
-  const { rio, timeline, abandon, reliability, keyRuns, wclDegraded } = useAnalysis(charKey)
+  const { rio, timeline, abandon, keyRuns, wclDegraded, bestParseAvg, bestKeyFights, fightStats: fightStatsQuery } =
+    useAnalysis(charKey)
 
   // M+ timeline points grouped per dungeon for the scouting table join
   const parsesByDungeon = useMemo(() => {
@@ -165,7 +166,7 @@ export function MythicPlusTab({ charKey }: { charKey: CharacterKey }): React.JSX
   const prevWeekly = p.previousWeeklyHighestRuns.length
 
   const pct = (v: number): React.JSX.Element => (
-    <span className="font-mono font-semibold" style={{ color: parseColorText(v) }}>
+    <span className="font-mono text-[14.5px] font-semibold" style={{ color: parseColorText(v) }}>
       {v >= 99.95 ? '100' : v.toFixed(0)}
     </span>
   )
@@ -173,7 +174,7 @@ export function MythicPlusTab({ charKey }: { charKey: CharacterKey }): React.JSX
     if (!r.bestPoint) return <span className="text-zinc-600">—</span>
     if (!r.fight)
       return fightStats.isLoading ? (
-        <Skeleton className="ml-auto h-3.5 w-6" />
+        <Skeleton className="h-3.5 w-6" />
       ) : (
         <span className="text-zinc-600">—</span>
       )
@@ -189,7 +190,7 @@ export function MythicPlusTab({ charKey }: { charKey: CharacterKey }): React.JSX
           ? '#71717a'
           : '#d4d4d8'
     return (
-      <span className="font-mono font-semibold" style={{ color }}>
+      <span className="font-mono text-[14px] font-semibold" style={{ color }}>
         {v}
       </span>
     )
@@ -199,32 +200,78 @@ export function MythicPlusTab({ charKey }: { charKey: CharacterKey }): React.JSX
     <div className="space-y-3">
       {wclDegraded && <WclOutageNotice className="rise rise-1" />}
 
-      {/* headline stats */}
-      <div className="rise rise-1 grid grid-cols-5 gap-3">
+      {/* headline stats — season score lives in the header, not repeated here */}
+      <div className="rise rise-1 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
         <Stat
-          label="Season Score"
-          help="Current-season Mythic+ score from the Raider.IO public API, refreshed on profile open."
-          value={Math.round(score)}
-          color={scoreColor(score)}
+          label="Best Avg Parse"
+          help="Mean of each dungeon's best Warcraft Logs parse at its peak logged key level — the same construction as the WCL character page's top box (percentile vs the same key level)."
+          value={
+            timeline.isLoading ? (
+              <Skeleton className="h-6 w-12" />
+            ) : bestParseAvg != null ? (
+              bestParseAvg.toFixed(1)
+            ) : (
+              '—'
+            )
+          }
+          color={bestParseAvg != null ? parseColorText(bestParseAvg) : undefined}
           sub={
-            p.scoresBySeason[1] && p.scoresBySeason[1].scores.all > 0
-              ? `prev season: ${Math.round(p.scoresBySeason[1].scores.all)}`
-              : p.scoresBySeason[0]
-                ? capitalize(p.scoresBySeason[0].season.replace(/^season-/, '').replace(/-/g, ' '))
-                : 'no prior season data'
+            timeline.isLoading
+              ? 'reading logs…'
+              : parsesByDungeon.size
+                ? `across ${parsesByDungeon.size} dungeons' peak keys`
+                : 'needs logged peak keys'
           }
         />
         <Stat
-          label="Highest Timed"
-          help="Highest key completed within the timer among the runs Raider.IO exposes (best/recent/weekly lists) — the real record can be higher if not visible there."
-          value={reliability?.highestTimedLevel ? `+${reliability.highestTimedLevel}` : '—'}
-          sub="within timer"
+          label="Avg Deaths"
+          help="Average of the character's own deaths in the best-parse log of each dungeon's peak key (WCL Deaths tables). Fewer is better; healers and tanks naturally differ from DPS."
+          value={
+            fightStatsQuery.isLoading ? (
+              <Skeleton className="h-6 w-12" />
+            ) : bestKeyFights ? (
+              bestKeyFights.avgDeaths.toFixed(1)
+            ) : (
+              '—'
+            )
+          }
+          color={
+            bestKeyFights
+              ? bestKeyFights.avgDeaths < 0.5
+                ? '#34d399'
+                : bestKeyFights.avgDeaths <= 1
+                  ? '#e8b64a'
+                  : '#f87171'
+              : undefined
+          }
+          sub={
+            fightStatsQuery.isLoading
+              ? 'counting deaths…'
+              : bestKeyFights
+                ? `across ${bestKeyFights.fights} peak-key logs`
+                : 'needs logged peak keys'
+          }
         />
         <Stat
-          label="Keys This Week"
-          help="Count of this week's highest runs reported by Raider.IO. Only the runs its API exposes — real totals can be higher."
-          value={weekly}
-          sub={`last week: ${prevWeekly}`}
+          label="Avg Interrupts"
+          help="Average of the character's own interrupts in the best-parse log of each dungeon's peak key (WCL Interrupts tables). Kick counts vary a lot by spec — healers rarely hold interrupt duty."
+          value={
+            fightStatsQuery.isLoading ? (
+              <Skeleton className="h-6 w-12" />
+            ) : bestKeyFights ? (
+              bestKeyFights.avgInterrupts.toFixed(1)
+            ) : (
+              '—'
+            )
+          }
+          color={bestKeyFights && bestKeyFights.avgInterrupts >= 15 ? '#34d399' : undefined}
+          sub={
+            fightStatsQuery.isLoading
+              ? 'counting kicks…'
+              : bestKeyFights
+                ? `across ${bestKeyFights.fights} peak-key logs`
+                : 'needs logged peak keys'
+          }
         />
         <Stat
           label="Abandon Rate"
@@ -248,10 +295,10 @@ export function MythicPlusTab({ charKey }: { charKey: CharacterKey }): React.JSX
           }
         />
         <Stat
-          label="Avg Key Level"
-          help="Average key level across all runs visible via the Raider.IO API (best, recent and weekly lists merged, duplicates removed)."
-          value={reliability ? reliability.averageKeyLevel.toFixed(1) : '—'}
-          sub={reliability ? `last run ${fmtRelative(reliability.lastRunAt)}` : undefined}
+          label="Keys This Week"
+          help="Count of this week's highest runs reported by Raider.IO. Only the runs its API exposes — real totals can be higher."
+          value={weekly}
+          sub={`last week: ${prevWeekly}`}
         />
       </div>
 
@@ -261,7 +308,7 @@ export function MythicPlusTab({ charKey }: { charKey: CharacterKey }): React.JSX
         help="Raider.IO best run per dungeon, joined with Warcraft Logs parses at that same key level (exactly like the WCL character page — percentile vs other players in the same bracket). Consistency averages all parses within 2 levels below. Deaths and Interrupts count the character's own in the linked best-parse log. Click a row to open it."
         className="rise rise-2"
         aside={
-          <span className="text-[10.5px] text-zinc-600">
+          <span className="text-[11.5px] text-zinc-600">
             parses vs the same key level, as on WCL · deaths/kicks from the linked log
           </span>
         }
@@ -269,7 +316,8 @@ export function MythicPlusTab({ charKey }: { charKey: CharacterKey }): React.JSX
         {scoutRows.length === 0 ? (
           <EmptyState title="No runs recorded this season" />
         ) : (
-          <table className="w-full">
+          <div className="overflow-x-auto">
+          <table className="w-full min-w-[560px]">
             <thead>
               <tr className="text-left font-display text-[9.5px] font-semibold tracking-[0.16em] text-zinc-600 uppercase">
                 <SortTh label="Dungeon" k="dungeon" sort={scoutSort.sort} onSort={scoutSort.toggle} align="left" />
@@ -291,7 +339,7 @@ export function MythicPlusTab({ charKey }: { charKey: CharacterKey }): React.JSX
                       {url && <span className="ml-1.5 text-[10px] text-zinc-600">↗</span>}
                     </td>
                     <td
-                      className="py-2 text-right font-display text-[15px] font-bold"
+                      className="py-2 text-left font-display text-[15px] font-bold"
                       style={{ color: isTimed(run) ? scoreColor(score) : '#71717a' }}
                     >
                       +{run.mythicLevel}
@@ -299,20 +347,25 @@ export function MythicPlusTab({ charKey }: { charKey: CharacterKey }): React.JSX
                     <td className="py-2 text-center">
                       <RunBadge run={run} />
                     </td>
-                    <td className="py-2 text-right">
+                    <td className="py-2 text-left">
+                      {/* number leads so every row shares the column's left edge;
+                          the off-level marker trails as a suffix */}
                       {stats ? pct(stats.best) : <span className="text-zinc-600">—</span>}
-                      {offLevel && <span className="ml-1 text-[10px] text-zinc-600">@+{stats!.level}</span>}
+                      {offLevel && (
+                        <span className="ml-1.5 text-[10px] text-zinc-600">@+{stats!.level}</span>
+                      )}
                     </td>
-                    <td className="py-2 text-right">
+                    <td className="py-2 text-left">
                       {stats ? pct(stats.consistency) : <span className="text-zinc-600">—</span>}
                     </td>
-                    <td className="py-2 text-right">{fightCell(row, 'deaths')}</td>
-                    <td className="py-2 text-right">{fightCell(row, 'interrupts')}</td>
+                    <td className="py-2 text-left">{fightCell(row, 'deaths')}</td>
+                    <td className="py-2 text-left">{fightCell(row, 'interrupts')}</td>
                   </LogRow>
                 )
               })}
             </tbody>
           </table>
+          </div>
         )}
       </Card>
 
@@ -325,7 +378,8 @@ export function MythicPlusTab({ charKey }: { charKey: CharacterKey }): React.JSX
         {recentRuns.length === 0 ? (
           <EmptyState title="No recent runs visible" />
         ) : (
-          <table className="w-full">
+          <div className="overflow-x-auto">
+          <table className="w-full min-w-[560px]">
             <thead>
               <tr className="text-left font-display text-[9.5px] font-semibold tracking-[0.16em] text-zinc-600 uppercase">
                 <SortTh label="Dungeon" k="dungeon" sort={recentSort.sort} onSort={recentSort.toggle} align="left" />
@@ -346,19 +400,19 @@ export function MythicPlusTab({ charKey }: { charKey: CharacterKey }): React.JSX
                       {run.dungeon}
                       {url && <span className="ml-1.5 text-[10px] text-zinc-600">↗</span>}
                     </td>
-                    <td className="py-1.5 text-right font-mono font-semibold text-zinc-200">
+                    <td className="py-1.5 text-left font-mono font-semibold text-zinc-200">
                       +{run.mythicLevel}
                     </td>
                     <td className="py-1.5 text-center">
                       <RunBadge run={run} />
                     </td>
-                    <td className="py-1.5 text-right font-mono text-[11.5px] text-zinc-500">
+                    <td className="py-1.5 text-left font-mono text-[11.5px] text-zinc-500">
                       {fmtDuration(run.clearTimeMs)}
                     </td>
-                    <td className="py-1.5 text-right font-mono text-zinc-400">
+                    <td className="py-1.5 text-left font-mono text-zinc-400">
                       {run.score ? run.score.toFixed(1) : '—'}
                     </td>
-                    <td className="py-1.5 text-right text-[11.5px] text-zinc-500">
+                    <td className="py-1.5 text-left text-[11.5px] text-zinc-500">
                       {fmtRelative(run.completedAt)}
                     </td>
                   </LogRow>
@@ -366,6 +420,7 @@ export function MythicPlusTab({ charKey }: { charKey: CharacterKey }): React.JSX
               })}
             </tbody>
           </table>
+          </div>
         )}
       </Card>
 

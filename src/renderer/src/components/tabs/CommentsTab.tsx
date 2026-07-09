@@ -74,7 +74,7 @@ export function CommentsTab({ charKey }: { charKey: CharacterKey }): React.JSX.E
           </ul>
         )}
       </div>
-      <p className="mt-3 text-[10.5px] text-zinc-600">
+      <p className="mt-3 text-[12px] text-zinc-600">
         Stored only on this machine — comments are never uploaded anywhere. Tip: shift+click any
         blacklist button to drop a comment without leaving the page.
       </p>

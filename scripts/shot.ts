@@ -46,7 +46,12 @@ async function main(): Promise<void> {
   }
 
   if (expr) {
-    await send('Runtime.evaluate', { expression: expr })
+    const res = (await send('Runtime.evaluate', { expression: expr })) as {
+      result?: { exceptionDetails?: { text?: string; exception?: { description?: string } } }
+    }
+    // surface JS errors — a silent SyntaxError here has burned real debugging time
+    const exc = res.result?.exceptionDetails
+    if (exc) console.error(`JS ERROR: ${exc.exception?.description ?? exc.text}`)
   }
   await new Promise((r) => setTimeout(r, waitMs))
   const shot = await send('Page.captureScreenshot', { format: 'png' })

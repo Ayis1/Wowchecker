@@ -85,6 +85,107 @@ export function peakFights(points: WclRankTimelinePoint[]): PeakFight[] {
   return out.sort((a, b) => b.level - a.level || a.encounterName.localeCompare(b.encounterName))
 }
 
+/** Delivery reliability near peak keys — the consistency factor's sample. */
+export interface PeakConsistency {
+  /** share (0..1) of near-peak parses that hit the 50th percentile or better */
+  share: number
+  count: number
+}
+
+/**
+ * Of every parse within 2 key levels of each dungeon's peak (peak−2 .. peak,
+ * pooled), the share that landed blue or better (≥ 50th percentile). This is
+ * deliberately NOT a standard deviation: stddev punishes volume loggers
+ * (more runs = more spread, even when their delivery is elite) and even
+ * punishes mixing 100s with 80s. "How often do they deliver at their
+ * ceiling" is what a scout actually wants. Needs 5+ parses near peak.
+ */
+export function peakConsistency(points: WclRankTimelinePoint[]): PeakConsistency | null {
+  const pooled: number[] = []
+  for (const [, pts] of pointsByDungeon(points)) {
+    const maxLevel = Math.max(...pts.map((p) => p.keystoneLevel!))
+    for (const p of pts) {
+      if (p.keystoneLevel != null && p.keystoneLevel >= maxLevel - 2) pooled.push(p.rankPercent)
+    }
+  }
+  if (pooled.length < 5) return null
+  return { share: pooled.filter((v) => v >= 50).length / pooled.length, count: pooled.length }
+}
+
+const normDungeon = (s: string): string => s.toLowerCase().replace(/[^a-z0-9]/g, '')
+
+/**
+ * The single BEST parse per dungeon at that dungeon's best-key level — one
+ * point per dungeon, up to 8. "Best key" is the raider.io best run's level
+ * (a proven completion); when no log exists at that level, falls back to the
+ * highest logged level. These are exactly the numbers the scouting table's
+ * Best Parse column shows — a stray depleted log at a higher key must NOT
+ * drag the player's headline metrics down.
+ */
+export function peakBestParses(
+  points: WclRankTimelinePoint[],
+  bestRuns: { dungeon: string; mythicLevel: number }[]
+): WclRankTimelinePoint[] {
+  const runLevel = new Map(bestRuns.map((r) => [normDungeon(r.dungeon), r.mythicLevel]))
+  const out: WclRankTimelinePoint[] = []
+  for (const [, pts] of pointsByDungeon(points)) {
+    const rioLevel = runLevel.get(normDungeon(pts[0].encounterName))
+    let candidates = rioLevel != null ? pts.filter((p) => p.keystoneLevel === rioLevel) : []
+    if (!candidates.length) {
+      const maxLevel = Math.max(...pts.map((p) => p.keystoneLevel!))
+      candidates = pts.filter((p) => p.keystoneLevel === maxLevel)
+    }
+    out.push(candidates.reduce((a, b) => (b.rankPercent > a.rankPercent ? b : a)))
+  }
+  return out
+}
+
+/** Bracket mix of exactly the given points (no per-dungeon filtering). */
+export function bracketMix(points: WclRankTimelinePoint[]): BracketProfile | null {
+  const profile: BracketProfile = { total: 0, grey: 0, green: 0, blue: 0, purple: 0, orange: 0 }
+  for (const p of points) {
+    profile.total++
+    if (p.rankPercent >= 95) profile.orange++
+    else if (p.rankPercent >= 75) profile.purple++
+    else if (p.rankPercent >= 50) profile.blue++
+    else if (p.rankPercent >= 25) profile.green++
+    else profile.grey++
+  }
+  return profile.total > 0 ? profile : null
+}
+
+/** How many peak-key parses land in each WCL color bracket. */
+export interface BracketProfile {
+  total: number
+  grey: number // < 25
+  green: number // 25–49
+  blue: number // 50–74
+  purple: number // 75–94
+  orange: number // ≥ 95 (incl. pink/gold)
+}
+
+/**
+ * Bracket mix of ALL parses at each dungeon's peak logged key level — the
+ * sample the bracket-mix ranking factor judges. Peak keys only: low-key spam
+ * shouldn't dilute how someone performs at their ceiling.
+ */
+export function peakBracketProfile(points: WclRankTimelinePoint[]): BracketProfile | null {
+  const profile: BracketProfile = { total: 0, grey: 0, green: 0, blue: 0, purple: 0, orange: 0 }
+  for (const [, pts] of pointsByDungeon(points)) {
+    const maxLevel = Math.max(...pts.map((p) => p.keystoneLevel!))
+    for (const p of pts) {
+      if (p.keystoneLevel !== maxLevel) continue
+      profile.total++
+      if (p.rankPercent >= 95) profile.orange++
+      else if (p.rankPercent >= 75) profile.purple++
+      else if (p.rankPercent >= 50) profile.blue++
+      else if (p.rankPercent >= 25) profile.green++
+      else profile.grey++
+    }
+  }
+  return profile.total > 0 ? profile : null
+}
+
 /**
  * Per-dungeon parse stats at the character's MAX logged key level per dungeon:
  * max key, best/median parse at that key, and consistency = average of all

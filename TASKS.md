@@ -10,6 +10,171 @@ items to **Done** with a date, and note anything learned in CLAUDE.md's session 
 
 ## Done
 
+- [x] 2026-07-09 — Ranking rework round 4 (root causes found via Andymeow +
+      Speculation): (1) headline metrics anchored on each dungeon's HIGHEST
+      logged key, so one depleted junk log (e.g. a +26 parse-2) dragged Best
+      Avg Parse to 87.5 when the table showed all 100s — new peakBestParses()
+      anchors on the rio best-run level (fallback: max logged), ONE best parse
+      per dungeon; Best Avg Parse, Peak Parse Brackets (now exactly ≤8 values,
+      min 4 dungeons) and the deaths/kicks fight sample all use it. (2) Parse
+      Consistency was a stddev over all near-peak parses — volume loggers
+      (Speculation: 202 fights) got ~0 by sampling bias, and stddev even
+      punishes mixing 100s with 80s. Now = share of near-peak parses ≥ blue
+      ("how often do they deliver at their ceiling"); Consistent/Streaky tags
+      moved to the same metric. Live before → after: Andymeow 67→89,
+      Speculation 70→84 (still loses real points to 1.4 deaths/run + 36%
+      abandons), Iari 68→78, Augstaticlol 41. Ordering and spread finally
+      match reality; Andymeow's card reads 100.0.
+- [x] 2026-07-09 — Compare typeahead BUG FIX: suggestions rendered behind the
+      cards and clicks hit the cards instead — the Add-players card's rise
+      animation creates a stacking context, so the later card row painted over
+      the dropdown. Card got `relative z-20`; verified with real CDP mouse
+      input: dropdown on top, clicking a suggestion adds the card.
+- [x] 2026-07-09 — Ranking rework round 3 (score curve + volatility):
+      consideration-range setting REMOVED end-to-end (types, channels, api,
+      hook, Settings card) — M+ Score now uses a fixed 0–4500 TOP-HEAVY curve,
+      (s/4500)^2.5: 3000→36 · 3500→53 · 3800→65 · 4000→74 · 4300→88 · 4500→100,
+      so 4.3k finally towers over 4.0k. Consistency curve eased at the top
+      (±5→100, −4/pt after) so elite players can actually max it; brackets
+      green 30→25. Reachability math + live check: elite ≈95+, god-parse 3.8k
+      ≈88, Fazo 69, Iari 68, Augstaticlol 40 — floor and ceiling both moved.
+- [x] 2026-07-09 — Ranking rework round 2 (volatility + peak-window consistency):
+      Parse Consistency now measures ONLY parses within 2 levels of each
+      dungeon's peak (peakConsistency in dungeons.ts, pooled stddev, min 5,
+      ±25 → 0 — low-key farm runs no longer pad the number). Harsher curves for
+      spread: brackets green 30/blue 55/purple 80, deaths ×30, median parse
+      curved (m/100)^1.6. New defaults per the core-four philosophy: score 30 ·
+      brackets 25 · consistency 20 · deaths 15, rest minor (5/5/5/3/3/2);
+      previous sets (incl. the user's patched 25/30 state) added to the legacy
+      auto-upgrade list. Verified live: Fazo 86→71, Qldurtms 67 despite 4353
+      score (47% abandons + streaky brackets) — the 60–80 pileup is opening up.
+- [x] 2026-07-09 — Statistics breakdown readability: rows now read
+      "value/100 · +X.X pts" with "N% of weight" next to the label, sorted by
+      contribution (no-data last), and the card explains the whole model in one
+      sentence (grade each factor 0–100 → weighted average IS the score).
+- [x] 2026-07-09 — Scouting table: parse number leads again with @+N as a
+      trailing suffix — off-level rows no longer break the column's left edge
+      (this was the residual "alignment looks off").
+- [x] 2026-07-09 — UI feedback round: default weights parseConsistency 10→25 +
+      parseBrackets 10→25 (previous default sets added to the legacy-upgrade
+      list; this machine's stored set was hand-customized — brackets 30 kept,
+      consistency bumped to 25 in place). Table numeric columns now LEFT-align
+      under their headers (SortTh default flipped, all td cells follow, sort
+      hitbox keeps full width); external-link icons borderless + 18px with
+      hover scale, RIO's black favicon CSS-inverted to white; profile header
+      only wraps below lg (was wrapping weird on desktop); Trends dungeon chips
+      show abbreviations (rio short_name when available — SR/NPX/AA/SEAT — else
+      initials) with full name as tooltip, chips never wrap to two lines.
+      All verified live via CDP screenshots.
+- [x] 2026-07-09 — BUG FIX (user-reported): switching characters duplicated the
+      profile header infinitely — the session-18 profile-switch animation gave
+      PlayerHeader and the panels div the SAME sibling key (the player id),
+      which breaks React reconciliation. Keys now prefixed (hdr:/panels:).
+      Verified live: 3 character switches → exactly 1 header + 1 nav in the DOM.
+- [x] 2026-07-09 — Ranking: Peak Parse Brackets factor (default weight 10) —
+      counts grey/green/blue/purple/orange parses at each dungeon's peak key
+      (grey 0 · green 40 · blue 60 · purple 75 · orange 100, count-weighted,
+      min 5 parses). Shows in Statistics + Settings automatically; stored
+      weights gain the key via the defaults merge. Verified live on Fazo
+      (69 × w10 → 5.7). +1 test (45 total).
+- [x] 2026-07-09 — Tab bar hover indicator: dim second bar slides to the
+      hovered tab under the gold active bar; clears on mouse-leave.
+- [x] 2026-07-09 — Profile switch animation: header + tab panels are keyed by
+      player and re-run their rise animations on switch — no more abrupt swap.
+- [x] 2026-07-09 — Scouting table: "@+N" renders as a PREFIX so Best Parse
+      numbers stay right-anchored; whole header cell is now the sort hitbox
+      (full-width padded button); parse/deaths/kicks numbers bumped to
+      14–14.5px, WCL per-dungeon table numbers to 14.5px.
+- [x] 2026-07-09 — Player name click-to-copy (pointer cursor, hover dim,
+      "copied" pop chip).
+- [x] 2026-07-09 — M+ card subtexts parallel: "across 8 dungeons' peak keys" /
+      "across 8 peak-key logs" ×2, loading variants aligned.
+- [x] 2026-07-09 — External links now show each site's real favicon (WCL from
+      assets.rpglogs.com, RIO from cdn.raiderio.net, Raidbots + WoW armory
+      icons; CSP img-src allowlisted). Google's favicon service turned out
+      unreachable → each icon URL curl-verified 200; onError falls back to the
+      old colored text chip so links survive offline/rot.
+- [x] 2026-07-09 — Recommendation number: while sources settle the header shows
+      shuffling digits + "computing…" instead of nothing (reads as live math).
+- [x] 2026-07-09 — Trends: dungeon filter chip row (All dungeons + present
+      dungeons); filters parses AND rio runs (name-normalized), feeds all cards.
+- [x] 2026-07-09 — Import: failed lookups (red ✕) are excluded from Rank and
+      labeled "— excluded from Rank" (were silently counted + sent to Compare
+      as pending).
+- [x] 2026-07-09 — Responsiveness: sidebar becomes a slide-in overlay with a
+      ☰/✕ toggle + backdrop below 1024px (Electron ≥1100px unaffected);
+      StatRowSkeleton mirrors the loaded cards' responsive columns (2→3→all).
+      Verified via CDP viewport emulation at 390×844: cards stack, tables
+      scroll, hamburger opens/closes the overlay.
+
+- [x] 2026-07-09 — M+ tab headline cards: "Highest Timed" → "Best Avg Parse"
+      (parse-colored mean of per-dungeon best parses at peak keys, skeleton
+      while the timeline loads) and "Avg Key Level" → "Avg Deaths" (peak-key
+      fight stats, <0.5 green / ≤1 gold / >1 red, placed right of Best Avg
+      Parse). Final order Season Score · Best Avg Parse · Avg Deaths · Keys
+      This Week · Abandon Rate — verified live on Fazo (87.4 / 0.3 across 8
+      logs). bestKeyFights now exposed from useAnalysis.
+- [x] 2026-07-09 — Ranking weights UX: numbers-first — rows show label + weight
+      only; clicking a row highlights it and expands its slider beneath (one at
+      a time, click again to collapse). Save/Reset unchanged. Verified live.
+- [x] 2026-07-09 — Verification pass over the session-15 work (live CDP + web
+      build): prod build green; `npm run web` serves on 127.0.0.1 with the new
+      cache-stats channel and new weight defaults on a fresh DB; ↻ spins on
+      manual refresh (screenshot mid-spin) and fight stats show real values;
+      Compare verified end-to-end — new card layout, adds via recents chips,
+      and the crown MOVES to the next-best card after removing the crowned one
+      (3-card test). Also: scripts/shot.ts now prints Runtime.evaluate JS
+      errors (a silent SyntaxError cost several screenshots this session).
+- [x] 2026-07-09 — Ranking weights rework: averageKeyLevel factor REMOVED (type,
+      defaults, factor spec, slider); new defaults 40 M+ / 15 median parse /
+      15 deaths / 10 consistency / 10 highest timed / 8 recent activity /
+      5 abandoned / 5 interrupts / 3 improvement. Stored weight sets that exactly
+      equal any PREVIOUS default set auto-upgrade to the new defaults (real
+      customizations untouched) — verified live: sliders show the new values.
+- [x] 2026-07-09 — Tags: abandon-based tags removed entirely (incomplete dataset);
+      death thresholds now <0.5 rarely dies · 0.5–1 no tag · >1 dies a lot.
+- [x] 2026-07-09 — WCL tab: raid/Sporefall selector and view removed — zero WCL
+      points can ever go to raid data; Best/Median Average cards show 1 decimal.
+      Verified live on Fazo (87.4 / 75.7).
+- [x] 2026-07-09 — Compare card: single hero number (recommendation /100), avg
+      best parse moved into the stats list as a parse-colored row; crown-vanish
+      bug fixed (removed card's score is pruned so the crown moves to the next
+      best).
+- [x] 2026-07-09 — Profile ↻ spins ONLY on manual refresh (was: any in-flight
+      query for the player, incl. first profile load). Verified live: fight-stats
+      still loading, icon static.
+- [x] 2026-07-09 — Profile header: WCL / RIO / SIM (Raidbots quick sim) / ARMORY
+      link chips in the meta row, brand-colored, open externally. All URLs built
+      from the character key (WCL resolves name-based; no extra API calls).
+- [x] 2026-07-09 — "?" chip glyph nudged up (pt-px → pb-px in HelpTip).
+- [x] 2026-07-09 — Settings: new Data & Cache card — live row count + on-disk
+      size of the API cache and a "Clear cached API data" button (favorites /
+      comments / blacklist / settings untouched; renderer queries invalidated).
+- [x] 2026-07-09 — Web page-frame: browser build renders as a centered page
+      (max-w 1720px, rounded border, breathing room) — Electron untouched. Safe
+      responsive pass: stat grids collapse 5→3→2 / 4→2 below 1024px (web-only
+      territory; Electron min-width 1100 unaffected), wide tables scroll inside
+      their cards, header rows wrap, Settings weights grid 2→1 col.
+- [x] 2026-07-09 — AUDIT FIX fight-stats zero poisoning: getFightStats only
+      caches when the report answered with BOTH Deaths and Interrupts tables —
+      null report/table no longer writes 0/0 for 30 days.
+- [x] 2026-07-09 — AUDIT FIX outage armor for reports30: cachedSince accepts a
+      per-call isEmpty predicate; reports30 passes reports.length===0, so an
+      outage's {meta, reports:[]} snapshot gets the 5-min empty TTL and the
+      empty-refetch armor instead of a 3-day extension (was also suppressing the
+      wclDegraded banner). +2 Store tests.
+- [x] 2026-07-09 — AUDIT FIX force-refresh: isForced is boundary-aware (iari no
+      longer forces iarina) and refreshedAt prunes day-old entries. +1 test.
+- [x] 2026-07-09 — AUDIT FIX in-flight dedup: cached/cachedSince coalesce
+      concurrent identical fetches into one upstream request (cold profile open
+      fetched the same rio profile ~3×). +1 test.
+- [x] 2026-07-09 — AUDIT FIX web server binds 127.0.0.1 by default (HOST env
+      opts into LAN exposure); fetchJson hard 30s timeout → typed NETWORK error;
+      OCR parseScreenshot serialized (shared tesseract worker + PSM state);
+      wclDegraded requires timeline.isSuccess (query errors no longer fake an
+      outage); ImportView ResolveCell resolves cached-instant lookups (effect
+      keyed on player id); parseHash lowercases deep-link names; typeahead
+      highlight clamped when the -realm filter narrows results.
 - [x] 2026-07-08 — "Parses broken by API usage changes": NOT a code regression —
       diagnosed as the ongoing WCL upstream outage: the v2 API returns null for
       character rankings (encounterRankings AND zoneRankings, every character, every

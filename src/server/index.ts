@@ -109,6 +109,10 @@ mkdirSync(DATA_DIR, { recursive: true })
 initStore(join(DATA_DIR, 'wowchecker.db'))
 setOcrCacheDir(DATA_DIR)
 
+// Localhost-only by default: the API has no auth and proxies key-backed
+// upstreams — exposing it to the LAN must be an explicit opt-in (HOST=0.0.0.0).
+const HOST = process.env.HOST ?? '127.0.0.1'
+
 createServer((req, res) => {
   if (req.method === 'POST' && req.url === '/api/invoke') {
     void handleInvoke(req, res)
@@ -118,6 +122,6 @@ createServer((req, res) => {
     res.writeHead(405)
     res.end()
   }
-}).listen(PORT, () => {
-  console.log(`Wowchecker web on http://localhost:${PORT} (static: ${STATIC_DIR})`)
+}).listen(PORT, HOST, () => {
+  console.log(`Wowchecker web on http://${HOST}:${PORT} (static: ${STATIC_DIR})`)
 })

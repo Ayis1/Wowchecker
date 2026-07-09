@@ -92,6 +92,46 @@ describe('Store cache (node:sqlite in-memory)', () => {
     expect(otherFetcher).toHaveBeenCalledTimes(1)
   })
 
+  it('forceRefresh is boundary-aware: iari does not force iarina', async () => {
+    const other = 'wcl:timeline4:eu/ravencrest/iarina:47:dps'
+    const otherFetcher = vi.fn(async () => ['iarina'])
+    await store.cachedSince(other, TTL, null, MAX_STALE, otherFetcher)
+    advance(1000)
+    store.forceRefresh(PLAYER) // eu/ravencrest/iari — a PREFIX of iarina
+    advance(1000)
+    await store.cachedSince(other, TTL, null, MAX_STALE, otherFetcher)
+    expect(otherFetcher).toHaveBeenCalledTimes(1) // still served from cache
+  })
+
+  it('isEmpty predicate: wrapped-empty payloads get the short TTL and the armor', async () => {
+    const isEmpty = (d: { reports: string[] }): boolean => d.reports.length === 0
+    // outage snapshot {reports: []} must NOT stick for the full TTL
+    const empty = vi.fn(async () => ({ reports: [] as string[] }))
+    await store.cachedSince(KEY, TTL, null, MAX_STALE, empty, isEmpty)
+    advance(400_000) // past EMPTY_TTL, inside normal TTL
+    await store.cachedSince(KEY, TTL, null, MAX_STALE, empty, isEmpty)
+    expect(empty).toHaveBeenCalledTimes(2)
+    // and a wrapped-empty refetch must not replace held real data
+    advance(400_000) // past the empty row's short TTL so the real fetch runs
+    await store.cachedSince(KEY, TTL, null, MAX_STALE, async () => ({ reports: ['r1'] }), isEmpty)
+    advance((TTL + 60) * 1000)
+    const served = await store.cachedSince(KEY, TTL, null, MAX_STALE, empty, isEmpty)
+    expect(served).toEqual({ reports: ['r1'] })
+  })
+
+  it('coalesces concurrent identical fetches into one upstream request', async () => {
+    let resolves: ((v: string[]) => void)[] = []
+    const slow = vi.fn(
+      () => new Promise<string[]>((res) => resolves.push(res))
+    )
+    const a = store.cached('rio:profile:eu/ravencrest/iari', TTL, slow)
+    const b = store.cached('rio:profile:eu/ravencrest/iari', TTL, slow)
+    expect(slow).toHaveBeenCalledTimes(1)
+    resolves.forEach((r) => r(['profile']))
+    expect(await a).toEqual(['profile'])
+    expect(await b).toEqual(['profile'])
+  })
+
   it('forceRefresh during an outage keeps serving the old data instead of blanking', async () => {
     await store.cachedSince(KEY, TTL, null, MAX_STALE, async () => ['good'])
     advance(1000)

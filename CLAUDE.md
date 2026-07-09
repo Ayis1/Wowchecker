@@ -42,6 +42,115 @@ OP.GG-style WoW Mythic+ scouting desktop app. Electron 43 + React 19 + TS + Tail
 
 ## Session log (newest first)
 
+- **2026-07-09 (23)**: Ranking round 4 — two systemic bugs: (a) peak metrics
+  anchored on max LOGGED key per dungeon, so one junk depleted log poisoned
+  Best Avg Parse/brackets/deaths (Andymeow: 7×100+one 0 = 87.5 while the table
+  showed 100s) → peakBestParses(points, rio bestRuns) anchors on the rio
+  best-run level like the scouting table, one best parse per dungeon, and
+  bestParseAvg/bracketMix/fight sample all reuse it; (b) consistency-as-stddev
+  is sampling-biased against volume loggers (Speculation, 202 fights, 7-orange
+  brackets → consistency 0 + STREAKY tag) → replaced with share of near-peak
+  parses ≥ blue, tags moved too. Scores now: Andymeow 89, Speculation 84,
+  Iari 78, Augstaticlol 41. LESSON: any "spread" metric over logs punishes
+  people who log more — always normalize by share, not deviation.
+  44 tests + typecheck green.
+- **2026-07-09 (22)**: Compare dropdown-behind-cards fixed (rise animation ⇒
+  stacking context ⇒ later siblings paint over z-30 dropdowns — give the OWNING
+  card `relative z-20`; same trap exists anywhere a dropdown lives inside a
+  `rise` container). ScoreRange setting removed entirely; M+ Score = fixed
+  (s/4500)^2.5 top-heavy curve; consistency ±5-grace curve; brackets green 25.
+  Live: Fazo 69 / Iari 68 / Augstaticlol 40, elite math reaches ~95.
+  TOOLING: scratchpad type.mjs (CDP Input.dispatchMouseEvent + insertText) —
+  React ignores synthetic .value writes even with the native setter here;
+  real CDP input events are the reliable way to drive the typeahead.
+  44 tests + typecheck green.
+- **2026-07-09 (21)**: Ranking volatility rework: peakConsistency (stddev of
+  parses ≥ peak−2 per dungeon, pooled, min 5) replaces whole-timeline stddev in
+  the consistency factor; curves sharpened (brackets 0/30/55/80/100, deaths
+  ×30, median ^1.6); defaults → core four (30 score / 25 brackets / 20
+  consistency / 15 deaths, rest 2–5). User's stored 25/30 set added to legacy
+  list so it auto-upgraded. Statistics rows → "N% of weight · value/100 ·
+  +pts", contribution-sorted. @+N back to suffix (number leads the left edge).
+  Live spread check: Fazo 71, Qldurtms 67 (4353 rio but 47% abandons) — was
+  everyone-80ish. Gotcha: Tailwind arbitrary classes (text-[34px]) are NOT
+  valid querySelector selectors from CDP — match on innerText instead.
+  45 tests + typecheck green.
+- **2026-07-09 (20)**: UI feedback round, all live-verified: weights defaults
+  consistency/brackets → 25/25 (legacy list extended; NOTE the user's stored
+  set was already hand-customized — brackets 30 — so the legacy upgrade
+  correctly skipped it and I patched consistency→25 in place via
+  app:weights:set over CDP, keeping their 30); numeric table columns LEFT-align
+  under headers (SortTh default align flipped to left + sed text-right→text-left
+  across the three tab tables); link icons borderless 18px, RIO favicon is
+  solid black → `brightness-0 invert`; header wrap now max-lg only; Trends
+  dungeon chips use rio short_name abbreviations (map built from visibleRuns,
+  initials fallback, title=full name). 45 tests + typecheck green.
+- **2026-07-09 (19)**: User-reported regression from session 18 fixed: headers
+  duplicated infinitely on character switch. Cause: PlayerHeader and the tab
+  panels div were SIBLINGS keyed with the identical player-id string — React
+  requires sibling keys to be unique, and duplicates corrupt reconciliation
+  (elements accumulate instead of replacing). Fixed with hdr:/panels: prefixes;
+  verified live (3 switches → 1 header, 1 nav in DOM). LESSON: when keying
+  multiple elements by the same entity id, always prefix per slot.
+- **2026-07-09 (18)**: Cleared the whole 12-task backlog (user additions +
+  amendments). Highlights: Peak Parse Brackets ranking factor (peakBracketProfile
+  in shared/analysis/dungeons.ts; grey0/green40/blue60/purple75/orange100,
+  min 5 peak-key parses, weight 10 — weights merge auto-adds the key); tab-bar
+  hover bar + player-keyed header/panels (rise replays on switch); @+N as
+  prefix + full-cell sort hitboxes + bigger table numbers; click-to-copy name;
+  REAL external-link favicons (Google's favicon service is UNREACHABLE from
+  this network — use each site's own icon URL, curl-verify, CSP img-src
+  allowlist in src/renderer/index.html, onError→text-chip fallback); rolling
+  "computing…" recommendation; Trends dungeon filter; Import ✕-rows excluded
+  from Rank; sidebar ☰ overlay <1024px + responsive StatRowSkeleton (.stat-skel
+  in main.css). Viewport testing via scratchpad respshot.mjs (CDP
+  Emulation.setDeviceMetricsOverride works on the Electron window regardless of
+  its min-width — 390×844 verified). 45 tests + typecheck green.
+- **2026-07-09 (17)**: Two user tasks, done + live-verified: M+ headline cards
+  (Highest Timed → Best Avg Parse, Avg Key Level → Avg Deaths right of it;
+  bestKeyFights exposed from useAnalysis; per-card skeletons tied to their own
+  query) and numbers-first weights editor (click row → inline slider, one open
+  at a time). Gotcha: a zombie electron.exe can hold :9222 so the next dev run
+  starts WITHOUT CDP ("Cannot start http server for devtools" in the log) —
+  taskkill electron.exe before `npm run dev` when shots fail with ECONNREFUSED.
+  44 tests + typecheck green.
+- **2026-07-09 (16)**: Verification + re-audit of session 15. All verified live:
+  web build (127.0.0.1 bind, new channels, fresh-DB weights = new defaults),
+  manual-only ↻ spin, Compare card layout + crown migration on 3 cards, real
+  deaths/kicks values. Re-audited preload/main.tsx (clean; StrictMode double-
+  effects are idempotent). TOOLING: shot.ts now prints JS evaluation errors —
+  page-scope `const` from an earlier evaluate persists in the CDP context, so
+  redeclaring silently no-ops the whole expression (use window.x or bare
+  expressions when driving the app). 1 new backlog task (Import ✕-rows counted
+  in Rank). 44 tests + typecheck green.
+- **2026-07-09 (15)**: Cleared the whole 22-task backlog (11 UX + 11 audit bugs)
+  except the deep phone-responsiveness pass (needs visual iteration; scoped task
+  left). Highlights: weights rework (averageKeyLevel factor deleted; stored sets
+  equal to ANY legacy default set auto-upgrade — list lives in handlers.ts
+  LEGACY_DEFAULT_WEIGHT_SETS, append the old set whenever defaults change);
+  raid/Sporefall view fully removed; cachedSince gained a per-call isEmpty
+  predicate (reports30's {meta,reports:[]} outage shape); getFightStats only
+  caches when both tables answered (poisoning class); Store dedupes in-flight
+  fetches; ↻ spins manual-only; header link chips (WCL/RIO/SIM/ARMORY); Data &
+  Cache settings card; web build = centered page-frame via `isWeb` in api.ts,
+  responsive grids use lg: so Electron (min 1100px) is pixel-identical.
+  Verified live via CDP shots (M+ tab, WCL tab, Settings; remember
+  location.reload() after main-process edits). 44 tests green.
+- **2026-07-09 (14)**: Backlog triage only — 11 user-reported tasks added to the
+  top of TASKS.md (weights rework incl. REMOVING averageKeyLevel factor, drop
+  abandon tags + new death-tag thresholds, kill the WCL raid/Sporefall view
+  entirely, decimals on WCL avg cards, Compare avg-best-parse into stats list,
+  ↻ spins only on manual refresh, profile external links WCL/rio/raidbots/armory,
+  "?" glyph nudge, settings expansion at will, web page-frame layout +
+  full responsiveness pass). No app code changed.
+- **2026-07-08 (13)**: Full-codebase bug audit, no app code changed — 11 findings
+  filed to TASKS.md, top ones: getFightStats caches 0/0 for 30 days when a report/
+  table comes back null (fightStats3 poisoning class); cachedSince emptyish() misses
+  the reports30 `{meta,reports:[]}` shape (outage snapshot can serve 3 days AND
+  suppresses the wclDegraded banner); isForced `key.includes(id)` prefix-collides
+  across player names; Compare crown lost on top-card removal (stale scores map);
+  web server binds 0.0.0.0 unauthenticated; no in-flight fetch dedup (cold open
+  fetches rio profile ~3×).
 - **2026-07-08 (12)**: "Parses broken by usage changes" — root-caused to the WCL
   upstream rankings outage (probe angle 9: 0/8 where it was 8/8 this morning; null
   for all chars/partitions; website fine, reports fine), NOT the session-10 code;

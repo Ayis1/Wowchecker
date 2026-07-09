@@ -33,7 +33,7 @@ function RegionSelect({
         </span>
       </button>
       {open && (
-        <ul className="absolute z-30 mt-1 w-full min-w-full overflow-hidden rounded-md border border-line-strong bg-ink-750 py-1 shadow-xl shadow-black/50">
+        <ul className="pop absolute z-30 mt-1 w-full min-w-full overflow-hidden rounded-md border border-line-strong bg-ink-750 py-1 shadow-xl shadow-black/50">
           {REGIONS.map((r) => (
             <li key={r}>
               <button
@@ -79,12 +79,15 @@ export function Sidebar({
   onSelect,
   selected,
   mode,
-  setMode
+  setMode,
+  open = false
 }: {
   onSelect: (key: CharacterKey) => void
   selected: CharacterKey | null
   mode: 'player' | 'compare' | 'import' | 'settings'
   setMode: (m: 'player' | 'compare' | 'import' | 'settings') => void
+  /** below lg the sidebar is an overlay; `open` slides it in (≥lg it's always visible) */
+  open?: boolean
 }): React.JSX.Element {
   const { region, setRegion } = useRegion()
   const { recents } = useRecentSearches()
@@ -152,7 +155,11 @@ export function Sidebar({
   )
 
   return (
-    <aside className="flex h-full w-[280px] shrink-0 flex-col border-r border-line bg-ink-900">
+    <aside
+      className={`flex h-full w-[280px] shrink-0 flex-col border-r border-line bg-ink-900 max-lg:absolute max-lg:inset-y-0 max-lg:left-0 max-lg:z-40 max-lg:shadow-2xl max-lg:shadow-black/60 max-lg:transition-transform max-lg:duration-200 ${
+        open ? '' : 'max-lg:-translate-x-full'
+      }`}
+    >
       {/* brand */}
       <div className="flex items-center gap-2.5 px-4 pt-4 pb-3">
         <div className="flex h-7 w-7 items-center justify-center rounded bg-gold-400/15 font-display text-sm font-bold text-gold-400">
@@ -199,7 +206,7 @@ export function Sidebar({
           <RegionSelect region={region} setRegion={setRegion} />
           <CharacterTypeahead onSelect={onSelect} />
         </div>
-        <p className="mt-2 text-[10px] leading-relaxed text-zinc-600">
+        <p className="mt-2 text-[11.5px] leading-relaxed text-zinc-600">
           Type at least two letters — matches from all realms appear as you type. Add{' '}
           <span className="text-zinc-400">-realm</span> to narrow (e.g. aa-ravencrest).
         </p>

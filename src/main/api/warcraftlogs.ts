@@ -367,7 +367,11 @@ async function getReportsRaw(
           zoneName: r.zone?.name ?? null
         }))
       }
-    }
+    },
+    // shape-aware emptiness: an outage answering character=null produces
+    // {meta, reports: []}, which plain string matching would treat as real
+    // data (full TTL + 3-day extension) while hiding the wclDegraded banner
+    (d) => d.reports.length === 0
   )
 }
 
@@ -584,7 +588,12 @@ export async function getFightStats(
         deaths: countDeaths(rep?.deaths, key.name),
         interrupts: countInterrupts(rep?.interrupts, key.name)
       }
-      store.cachePut(cacheKey(f), stats, FIGHT_STATS_TTL)
+      // Only cache when the report actually answered with both tables — a null
+      // report/table (private, deleted, WCL hiccup) would otherwise write 0/0
+      // for 30 days: the exact poisoning that forced the fightStats3→4 bump.
+      if (rep?.deaths?.data && rep?.interrupts?.data) {
+        store.cachePut(cacheKey(f), stats, FIGHT_STATS_TTL)
+      }
       results.set(`${f.code}:${f.fightId}`, stats)
     })
   }

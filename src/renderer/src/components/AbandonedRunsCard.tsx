@@ -35,7 +35,7 @@ export function AbandonedRunsCard({
         <div className="space-y-2">
           <Skeleton className="h-8" />
           <Skeleton className="h-20" />
-          <p className="text-[10.5px] text-zinc-600">Scanning Warcraft Logs reports for keystone runs…</p>
+          <p className="text-[12px] text-zinc-600">Scanning Warcraft Logs reports for keystone runs…</p>
         </div>
       ) : error ? (
         <ErrorBox error={error} compact />
@@ -85,7 +85,7 @@ export function AbandonedRunsCard({
               Last abandoned key {fmtRelative(abandon.lastAbandonedAt)}
             </div>
           )}
-          <p className="text-[10.5px] leading-relaxed text-zinc-600">
+          <p className="text-[12px] leading-relaxed text-zinc-600">
             A key counts as abandoned when its Warcraft Logs report never reaches a completion
             for that dungeon and level. Only logged runs can be judged — unlogged keys are
             invisible, and a log cut short looks identical to a group giving up.

@@ -55,7 +55,7 @@ function CompareColumn({
           <Skeleton className="h-6 w-32" />
         )}
         <Skeleton className="h-24" />
-        <p className="text-[10.5px] text-zinc-600">Crunching runs, logs and parses…</p>
+        <p className="text-[11.5px] text-zinc-600">Crunching runs, logs and parses…</p>
       </div>
     )
   if (character.isError)
@@ -74,7 +74,7 @@ function CompareColumn({
 
   return (
     <div
-      className={`w-64 shrink-0 rounded-lg border bg-ink-850 p-4 ${
+      className={`rise w-64 shrink-0 rounded-lg border bg-ink-850 p-4 ${
         listed
           ? 'border-red-500/50 shadow-[0_0_24px_rgba(239,68,68,0.12)]'
           : rank === 1
@@ -140,36 +140,33 @@ function CompareColumn({
         </div>
       </div>
 
-      <div className="mt-3 flex items-end justify-between gap-3">
-        <div className="flex items-baseline gap-2">
-          <span
-            className="font-display text-[40px] font-bold leading-none"
-            style={{ color: ranking ? recTone(ranking.score) : '#71717a' }}
-          >
-            {ranking?.score ?? '—'}
-          </span>
-          <span className="text-[10px] tracking-wide text-zinc-600 uppercase">
-            recommendation
-          </span>
-        </div>
-        <div className="text-right" title="Mean of each dungeon's best parse at its peak logged key level">
-          <div
-            className="font-display text-[26px] font-bold leading-none"
-            style={{
-              color: bestParseAvg != null ? parseColorText(bestParseAvg) : '#71717a',
-              textShadow:
-                bestParseAvg != null ? `0 0 18px ${parseColorText(bestParseAvg)}55` : undefined
-            }}
-          >
-            {bestParseAvg != null ? bestParseAvg.toFixed(0) : '—'}
-          </div>
-          <div className="mt-0.5 text-[9.5px] tracking-wide text-zinc-600 uppercase">
-            avg best parse
-          </div>
-        </div>
+      {/* single hero number — avg best parse moved into the stats list below */}
+      <div className="mt-3 flex items-baseline gap-1.5">
+        <span
+          className="font-display text-[40px] font-bold leading-none"
+          style={{ color: ranking ? recTone(ranking.score) : '#71717a' }}
+        >
+          {ranking?.score ?? '—'}
+        </span>
+        <span className="font-mono text-[11px] text-zinc-600">/100</span>
+        <span className="ml-auto self-end pb-1 text-[10px] tracking-wide text-zinc-600 uppercase">
+          recommendation
+        </span>
       </div>
 
-      <dl className="mt-3 space-y-1.5 text-[12px]">
+      <dl className="mt-3 space-y-1.5 border-t border-line pt-2.5 text-[12px]">
+        <div
+          className="flex justify-between"
+          title="Mean of each dungeon's best parse at its peak logged key level"
+        >
+          <dt className="text-zinc-500">Avg best parse</dt>
+          <dd
+            className="font-mono font-semibold"
+            style={{ color: bestParseAvg != null ? parseColorText(bestParseAvg) : undefined }}
+          >
+            {bestParseAvg != null ? bestParseAvg.toFixed(0) : '—'}
+          </dd>
+        </div>
         <div className="flex justify-between">
           <dt className="text-zinc-500">M+ score</dt>
           <dd className="font-mono font-semibold" style={{ color: score != null ? scoreColor(score) : undefined }}>
@@ -226,7 +223,7 @@ function CompareColumn({
             .sort((a, b) => b.contribution - a.contribution)
             .slice(0, 3)
             .map((f) => (
-              <div key={f.key} className="flex justify-between text-[10.5px] text-zinc-500">
+              <div key={f.key} className="flex justify-between text-[11.5px] text-zinc-500">
                 <span>{f.label}</span>
                 <span className="font-mono">+{f.contribution.toFixed(1)}</span>
               </div>
@@ -271,7 +268,7 @@ function PendingCard({
   }
 
   return (
-    <div className="w-64 shrink-0 rounded-lg border border-dashed border-amber-400/40 bg-ink-850 p-4">
+    <div className="rise w-64 shrink-0 rounded-lg border border-dashed border-amber-400/40 bg-ink-850 p-4">
       <div className="flex items-start justify-between">
         <div>
           <div className="font-display text-lg font-bold leading-tight text-zinc-200">{name}</div>
@@ -370,8 +367,12 @@ export function CompareView({
 
   return (
     <div className="space-y-4 p-5">
+      {/* z-20: the rise animation makes this card a stacking context, and the
+          card row below would otherwise paint OVER the typeahead dropdown
+          (suggestions invisible + clicks hitting the cards instead) */}
       <Card
         title="Add players to compare"
+        className="rise rise-1 relative z-20"
         aside={
           (keys.length > 0 || pending.length > 0) && (
             <Button variant="danger" size="sm" onClick={clearAll}>
@@ -405,7 +406,14 @@ export function CompareView({
               <CompareColumn
                 charKey={k}
                 rank={bestId === playerId(k) && keys.length > 1 ? 1 : null}
-                onRemove={() => setKeys((prev) => prev.filter((x) => playerId(x) !== playerId(k)))}
+                onRemove={() => {
+                  setKeys((prev) => prev.filter((x) => playerId(x) !== playerId(k)))
+                  // prune the score too, or the crown keeps pointing at the ghost
+                  setScores((prev) => {
+                    const { [playerId(k)]: _gone, ...rest } = prev
+                    return rest
+                  })
+                }}
                 onOpen={() => onOpenProfile(k)}
                 onOpenComments={() => onOpenProfile(k, 'Comments')}
               />

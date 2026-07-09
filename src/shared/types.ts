@@ -237,37 +237,31 @@ export interface RankingWeights {
   highestTimedKey: number
   recentActivity: number
   abandonRate: number
-  averageKeyLevel: number
   wclMedianParse: number
   parseConsistency: number
   improvementTrend: number
   bestKeyDeaths: number
   bestKeyInterrupts: number
+  parseBrackets: number
 }
 
+// averageKeyLevel was removed as a factor (user: tells nothing the score doesn't).
+// app:weights:get merges stored weights over these keys only, so removed factors
+// drop out of old installs automatically.
+// Core four (user-defined): score (high keys), bracket mix (≈ best parse
+// quality), consistency at peak, deaths. Everything else is minor.
 export const DEFAULT_WEIGHTS: RankingWeights = {
-  mythicPlusScore: 35,
-  highestTimedKey: 10,
-  recentActivity: 15,
-  abandonRate: 10,
-  averageKeyLevel: 5,
-  wclMedianParse: 15,
-  parseConsistency: 5,
-  improvementTrend: 5,
-  bestKeyDeaths: 5,
-  bestKeyInterrupts: 5
+  mythicPlusScore: 30,
+  highestTimedKey: 5,
+  recentActivity: 5,
+  abandonRate: 3,
+  wclMedianParse: 5,
+  parseConsistency: 20,
+  improvementTrend: 2,
+  bestKeyDeaths: 15,
+  bestKeyInterrupts: 3,
+  parseBrackets: 25
 }
-
-/**
- * Consideration range for normalizing the M+ score factor: at or below `min`
- * scores 0, at or above `max` scores 100, linear in between.
- */
-export interface ScoreRange {
-  min: number
-  max: number
-}
-
-export const DEFAULT_SCORE_RANGE: ScoreRange = { min: 0, max: 3800 }
 
 export interface RankingFactor {
   key: keyof RankingWeights

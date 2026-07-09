@@ -59,6 +59,9 @@ export function CharacterTypeahead({
   )
 
   useEffect(() => setHighlight(0), [search.data])
+  // the -realm filter can shrink results after highlight was set — clamp so
+  // Enter/hover never reference a row that no longer exists (or index -1)
+  const highlightSafe = Math.max(0, Math.min(highlight, results.length - 1))
 
   const choose = (r: CharSearchResult): void => {
     setOpen(false)
@@ -88,13 +91,13 @@ export function CharacterTypeahead({
         onBlur={() => setTimeout(() => setOpen(false), 120)}
         onKeyDown={(e) => {
           if (e.key === 'ArrowDown') {
-            setHighlight((h) => Math.min(h + 1, results.length - 1))
+            setHighlight((h) => Math.max(0, Math.min(h + 1, results.length - 1)))
             e.preventDefault()
           } else if (e.key === 'ArrowUp') {
             setHighlight((h) => Math.max(h - 1, 0))
             e.preventDefault()
           } else if (e.key === 'Enter') {
-            if (open && results[highlight]) choose(results[highlight])
+            if (open && results[highlightSafe]) choose(results[highlightSafe])
             else manualLookup()
           } else if (e.key === 'Escape') setOpen(false)
         }}
@@ -103,7 +106,7 @@ export function CharacterTypeahead({
         className={`${inputClassName} w-full rounded-md border border-line-strong bg-ink-800 px-2.5 text-[13px] text-zinc-100 placeholder:text-zinc-600 outline-none focus:border-gold-400/60`}
       />
       {open && term.trim().length >= 2 && (
-        <ul className="absolute z-30 mt-1 max-h-72 w-full min-w-56 overflow-y-auto rounded-md border border-line-strong bg-ink-750 py-1 shadow-xl shadow-black/50">
+        <ul className="pop absolute z-30 mt-1 max-h-72 w-full min-w-56 overflow-y-auto rounded-md border border-line-strong bg-ink-750 py-1 shadow-xl shadow-black/50">
           {search.isFetching && results.length === 0 && (
             <li className="px-2.5 py-2 text-[11.5px] text-zinc-500">Searching…</li>
           )}
@@ -129,7 +132,7 @@ export function CharacterTypeahead({
                 }}
                 onMouseEnter={() => setHighlight(i)}
                 className={`flex w-full items-baseline gap-1.5 px-2.5 py-1.5 text-left ${
-                  i === highlight ? 'bg-gold-400/15' : ''
+                  i === highlightSafe ? 'bg-gold-400/15' : ''
                 } ${listed ? 'bg-red-500/[0.07]' : ''}`}
               >
                 {listed && (

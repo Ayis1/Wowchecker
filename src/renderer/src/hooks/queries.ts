@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react'
 import { useIsFetching, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type {
   BlacklistedPlayer,
@@ -6,7 +7,6 @@ import type {
   RankingWeights,
   RecentSearch,
   Region,
-  ScoreRange,
   WclMetric
 } from '@shared/types'
 import { api } from '../api'
@@ -131,6 +131,9 @@ export const useRecentReports = (key: CharacterKey | null) =>
 export function useRefreshCharacter(key: CharacterKey | null) {
   const qc = useQueryClient()
   const id = key ? playerId(key) : null
+  // the ↻ spinner is MANUAL-only: it turns on when the user clicks and off once
+  // the triggered refetches settle — ordinary profile-open loading must not spin
+  const [active, setActive] = useState(false)
   const fetching = useIsFetching({
     predicate: (q) => id != null && q.queryKey.includes(id)
   })
@@ -139,11 +142,19 @@ export function useRefreshCharacter(key: CharacterKey | null) {
     onSuccess: () =>
       qc.invalidateQueries({ predicate: (q) => id != null && q.queryKey.includes(id) })
   })
+  useEffect(() => {
+    if (active && !refresh.isPending && fetching === 0) setActive(false)
+  }, [active, refresh.isPending, fetching])
+  // switching characters cancels any leftover spin
+  useEffect(() => setActive(false), [id])
   return {
     refresh: () => {
-      if (id) refresh.mutate()
+      if (id) {
+        setActive(true)
+        refresh.mutate()
+      }
     },
-    refreshing: refresh.isPending || fetching > 0
+    refreshing: active
   }
 }
 
@@ -230,15 +241,4 @@ export function useWeights() {
     onSuccess: () => qc.invalidateQueries({ queryKey: ['weights'] })
   })
   return { weights: query.data ?? null, saveWeights: save.mutate }
-}
-
-/** M+ score consideration range for the ranking's score factor. */
-export function useScoreRange() {
-  const qc = useQueryClient()
-  const query = useQuery({ queryKey: ['scoreRange'], queryFn: api.getScoreRange })
-  const save = useMutation({
-    mutationFn: (r: ScoreRange) => api.setScoreRange(r),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['scoreRange'] })
-  })
-  return { scoreRange: query.data ?? null, saveScoreRange: save.mutate }
 }

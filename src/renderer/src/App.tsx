@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { CharacterKey } from '@shared/types'
 import { Sidebar } from './components/Sidebar'
 import { PlayerHeader } from './components/PlayerHeader'
@@ -14,6 +14,7 @@ import { SettingsView } from './components/SettingsView'
 import { ErrorBox } from './components/ui'
 import { useRecentSearches } from './hooks/queries'
 import { useAnalysis } from './hooks/useAnalysis'
+import { isWeb } from './api'
 
 const TABS = [
   'Mythic+',
@@ -44,7 +45,11 @@ function Welcome(): React.JSX.Element {
 // dev/deep-link convenience: #region/realm-slug/name selects a character
 function parseHash(): CharacterKey | null {
   const m = window.location.hash.match(/^#(eu|us|kr|tw)\/([a-z0-9-]+)\/(.+)$/)
-  return m ? { region: m[1] as CharacterKey['region'], realm: m[2], name: decodeURIComponent(m[3]) } : null
+  // name lowercased: every other entry point uses lowercase names, and a
+  // mixed-case deep link would fork cache keys / recents / favorites identity
+  return m
+    ? { region: m[1] as CharacterKey['region'], realm: m[2], name: decodeURIComponent(m[3]).toLowerCase() }
+    : null
 }
 
 export default function App(): React.JSX.Element {
@@ -71,6 +76,20 @@ export default function App(): React.JSX.Element {
   const { character, rio, ranking, tags, settling } = useAnalysis(charKey)
   const { addRecent } = useRecentSearches()
 
+  // sliding active-tab underline: one bar that animates to the selected tab
+  const tabRefs = useRef<Partial<Record<Tab, HTMLButtonElement | null>>>({})
+  const [tabBar, setTabBar] = useState<{ left: number; width: number } | null>(null)
+  // dimmer second bar that follows the HOVERED tab (preview of where you'd go)
+  const [hoverBar, setHoverBar] = useState<{ left: number; width: number } | null>(null)
+  // sidebar overlay toggle — only reachable below the lg breakpoint (web/phone)
+  const [navOpen, setNavOpen] = useState(false)
+  useLayoutEffect(() => {
+    const el = tabRefs.current[tab]
+    // +8/-16 mirror the old per-tab inset-x-2 so the bar hugs the label
+    if (el) setTabBar({ left: el.offsetLeft + 8, width: el.offsetWidth - 16 })
+    else setTabBar(null) // nav unmounted (other view) — remeasure fresh next time
+  }, [tab, mode, charKey])
+
   // record successful lookups
   useEffect(() => {
     if (character.data && charKey) {
@@ -89,12 +108,43 @@ export default function App(): React.JSX.Element {
     setTab(atTab)
     setMode('player')
     setCharKey(key)
+    setNavOpen(false) // overlay sidebar (narrow widths) closes on pick
   }
 
-  return (
-    <div className="flex h-screen bg-ink-950">
-      <Sidebar onSelect={select} selected={charKey} mode={mode} setMode={setMode} />
-      <main className="flex min-w-0 flex-1 flex-col overflow-y-auto">
+  // Web renders as a framed "page" with breathing room; Electron stays edge-to-edge.
+  const shell = (
+    <div
+      className={`relative flex bg-ink-950 ${
+        isWeb
+          ? 'mx-auto h-full max-w-[1720px] overflow-hidden rounded-xl border border-line shadow-[0_24px_90px_rgba(0,0,0,0.65)]'
+          : 'h-screen'
+      }`}
+    >
+      <Sidebar
+        onSelect={select}
+        selected={charKey}
+        mode={mode}
+        setMode={(m) => {
+          setMode(m)
+          setNavOpen(false)
+        }}
+        open={navOpen}
+      />
+      {/* hamburger + backdrop only exist below lg (Electron min-width keeps it ≥1100px) */}
+      <button
+        onClick={() => setNavOpen((o) => !o)}
+        title="Menu"
+        className="absolute top-3 left-3 z-50 hidden h-9 w-9 items-center justify-center rounded-md border border-line-strong bg-ink-800/95 text-[15px] text-zinc-300 shadow-lg max-lg:flex"
+      >
+        {navOpen ? '✕' : '☰'}
+      </button>
+      {navOpen && (
+        <div
+          onClick={() => setNavOpen(false)}
+          className="absolute inset-0 z-30 hidden bg-black/50 max-lg:block"
+        />
+      )}
+      <main className="flex min-w-0 flex-1 flex-col overflow-y-auto max-lg:pt-12">
         {mode === 'compare' ? (
           <CompareView
             keys={compareKeys}
@@ -121,7 +171,10 @@ export default function App(): React.JSX.Element {
           </div>
         ) : (
           <>
+            {/* NOTE: keys must differ from the panels div below — same-key
+                siblings break reconciliation (headers duplicated on switch) */}
             <PlayerHeader
+              key={`hdr:${charKey.region}/${charKey.realm}/${charKey.name}`}
               charKey={charKey}
               character={character.data}
               rio={rio.data}
@@ -131,23 +184,50 @@ export default function App(): React.JSX.Element {
               tagsSettling={settling}
             />
             {/* tabs */}
-            <nav className="flex gap-1 border-b border-line bg-ink-900 px-6">
+            <nav
+              className="relative flex gap-1 border-b border-line bg-ink-900 px-6"
+              onMouseLeave={() => setHoverBar(null)}
+            >
               {TABS.map((t) => (
                 <button
                   key={t}
+                  ref={(el) => {
+                    tabRefs.current[t] = el
+                  }}
                   onClick={() => setTab(t)}
-                  className={`relative px-3.5 py-2.5 font-display text-[11px] font-semibold tracking-[0.14em] uppercase transition-colors ${
+                  onMouseEnter={(e) =>
+                    setHoverBar({
+                      left: e.currentTarget.offsetLeft + 8,
+                      width: e.currentTarget.offsetWidth - 16
+                    })
+                  }
+                  className={`px-3.5 py-2.5 font-display text-[11px] font-semibold tracking-[0.14em] uppercase transition-colors ${
                     tab === t ? 'text-gold-300' : 'text-zinc-500 hover:text-zinc-300'
                   }`}
                 >
                   {t}
-                  {tab === t && (
-                    <span className="absolute inset-x-2 -bottom-px h-[2px] rounded-full bg-gold-400 shadow-[0_0_10px_rgba(232,182,74,0.7)]" />
-                  )}
                 </button>
               ))}
+              {/* hover preview bar (dim) under the active bar */}
+              {hoverBar && (
+                <span
+                  className="pointer-events-none absolute -bottom-px h-[2px] rounded-full bg-zinc-500/50 transition-[left,width] duration-150 ease-out"
+                  style={{ left: hoverBar.left, width: hoverBar.width }}
+                />
+              )}
+              {tabBar && (
+                <span
+                  className="pointer-events-none absolute -bottom-px h-[2px] rounded-full bg-gold-400 shadow-[0_0_10px_rgba(232,182,74,0.7)] transition-[left,width] duration-200 ease-out"
+                  style={{ left: tabBar.left, width: tabBar.width }}
+                />
+              )}
             </nav>
-            <div className="min-h-0 flex-1 overflow-y-auto p-5">
+            {/* keyed by player: switching players remounts the panels so the
+                rise animations replay — the swap eases in instead of snapping */}
+            <div
+              key={`panels:${charKey.region}/${charKey.realm}/${charKey.name}`}
+              className="min-h-0 flex-1 overflow-y-auto p-5"
+            >
               {tab === 'Mythic+' && <MythicPlusTab charKey={charKey} />}
               {tab === 'Warcraft Logs' && <LogsTab charKey={charKey} />}
               {tab === 'Trends' && <TrendsTab charKey={charKey} />}
@@ -159,5 +239,11 @@ export default function App(): React.JSX.Element {
         )}
       </main>
     </div>
+  )
+
+  return isWeb ? (
+    <div className="h-dvh overflow-hidden bg-black px-3 py-4 sm:px-6 sm:py-6">{shell}</div>
+  ) : (
+    shell
   )
 }

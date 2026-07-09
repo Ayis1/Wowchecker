@@ -18,6 +18,8 @@ export class Store {
    * clearing pending refreshes is fine.
    */
   private refreshedAt = new Map<string, number>()
+  /** In-flight fetchers by cache key — concurrent callers share one upstream request. */
+  private inflight = new Map<string, Promise<unknown>>()
 
   constructor(dbPath: string) {
     this.db = new DatabaseSync(dbPath)
@@ -71,19 +73,44 @@ export class Store {
 
   /** Mark every cache row of this player as not-servable until refetched. */
   forceRefresh(playerId: string): void {
-    this.refreshedAt.set(playerId, Date.now())
+    const now = Date.now()
+    // prune stale entries — refetched rows carry a newer fetched_at anyway,
+    // so day-old markers only cost iteration time on every cache read
+    for (const [id, t] of this.refreshedAt) if (now - t > 86_400_000) this.refreshedAt.delete(id)
+    this.refreshedAt.set(playerId, now)
   }
 
   /** True when the row predates a pending force-refresh for its player. */
   private isForced(key: string, fetchedAt: number): boolean {
     for (const [id, t] of this.refreshedAt) {
-      if (fetchedAt < t && key.includes(id)) return true
+      if (fetchedAt >= t) continue
+      // boundary-aware match: cache keys embed the id as ":region/realm/name"
+      // followed by ":" or end-of-key — a plain includes() would also force
+      // players whose name merely starts with this one (iari vs iarina)
+      const idx = key.indexOf(id)
+      if (idx === -1) continue
+      if (idx > 0 && key[idx - 1] !== ':') continue
+      const after = key[idx + id.length]
+      if (after === undefined || after === ':') return true
     }
     return false
   }
 
+  /** Coalesce concurrent identical fetches: one upstream request, shared result. */
+  private dedupe<T>(key: string, run: () => Promise<T>): Promise<T> {
+    const existing = this.inflight.get(key)
+    if (existing) return existing as Promise<T>
+    const p = run().finally(() => this.inflight.delete(key))
+    this.inflight.set(key, p)
+    return p
+  }
+
   /** Fetch-through cache: returns cached payload when fresh, otherwise runs fetcher. */
   async cached<T>(key: string, ttlSeconds: number, fetcher: () => Promise<T>): Promise<T> {
+    return this.dedupe(key, () => this.cachedInner(key, ttlSeconds, fetcher))
+  }
+
+  private async cachedInner<T>(key: string, ttlSeconds: number, fetcher: () => Promise<T>): Promise<T> {
     const row = this.db
       .prepare('SELECT payload, fetched_at, ttl_seconds FROM api_cache WHERE key = ?')
       .get(key) as { payload: string; fetched_at: number; ttl_seconds: number } | undefined
@@ -120,15 +147,46 @@ export class Store {
     ttlSeconds: number,
     freshAfterMs: number | null,
     maxStaleSeconds: number,
-    fetcher: () => Promise<T>
+    fetcher: () => Promise<T>,
+    /**
+     * Optional shape-aware emptiness test for payloads that wrap their lists
+     * (e.g. reports30's `{meta, reports: []}`) — string matching alone would
+     * treat an outage snapshot of that shape as REAL data and extend it for
+     * days while also blocking the empty-refetch armor.
+     */
+    isEmpty?: (data: T) => boolean
+  ): Promise<T> {
+    return this.dedupe(key, () =>
+      this.cachedSinceInner(key, ttlSeconds, freshAfterMs, maxStaleSeconds, fetcher, isEmpty)
+    )
+  }
+
+  private async cachedSinceInner<T>(
+    key: string,
+    ttlSeconds: number,
+    freshAfterMs: number | null,
+    maxStaleSeconds: number,
+    fetcher: () => Promise<T>,
+    isEmpty?: (data: T) => boolean
   ): Promise<T> {
     const UPLOAD_GRACE = 2 * 3600_000
     // empty results are re-checked quickly: during a WCL rankings outage the
     // API returns null/[] WITHOUT an error, and a fresh character must not be
     // stuck with a cached empty timeline for the full TTL after recovery
     const EMPTY_TTL = 300
-    const emptyish = (payload: string): boolean =>
-      payload === '[]' || payload === 'null' || payload === '{}'
+    const emptyData = (data: T): boolean => {
+      const s = JSON.stringify(data ?? null)
+      return s === '[]' || s === 'null' || s === '{}' || (isEmpty?.(data) ?? false)
+    }
+    const emptyish = (payload: string): boolean => {
+      if (payload === '[]' || payload === 'null' || payload === '{}') return true
+      if (!isEmpty) return false
+      try {
+        return isEmpty(JSON.parse(payload) as T)
+      } catch {
+        return false
+      }
+    }
     const row = this.db
       .prepare('SELECT payload, fetched_at, ttl_seconds FROM api_cache WHERE key = ?')
       .get(key) as { payload: string; fetched_at: number; ttl_seconds: number } | undefined
@@ -146,7 +204,7 @@ export class Store {
     }
     try {
       const data = await fetcher()
-      const gotEmpty = emptyish(JSON.stringify(data ?? null))
+      const gotEmpty = emptyData(data)
       // a refetch that comes back EMPTY while we hold non-empty data is far
       // more likely an upstream outage than real (rankings don't vanish
       // mid-season) — serve the old data and leave the cache untouched
@@ -182,6 +240,20 @@ export class Store {
 
   invalidate(prefix: string): void {
     this.db.prepare("DELETE FROM api_cache WHERE key LIKE ? || '%'").run(prefix)
+  }
+
+  /** Row count + payload bytes of the API cache — for the Settings data card. */
+  cacheStats(): { rows: number; bytes: number } {
+    const row = this.db
+      .prepare('SELECT COUNT(*) AS rows, COALESCE(SUM(LENGTH(payload)), 0) AS bytes FROM api_cache')
+      .get() as { rows: number; bytes: number }
+    return { rows: Number(row.rows), bytes: Number(row.bytes) }
+  }
+
+  /** Drop every cached API response (favorites/comments/settings untouched). */
+  clearCache(): number {
+    const res = this.db.prepare('DELETE FROM api_cache').run()
+    return Number(res.changes)
   }
 
   // --- recent searches ---

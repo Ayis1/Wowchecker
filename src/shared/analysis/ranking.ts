@@ -3,10 +3,9 @@ import type {
   RankingFactor,
   RankingResult,
   RankingWeights,
-  ReliabilityStats,
-  ScoreRange
+  ReliabilityStats
 } from '../types'
-import { DEFAULT_SCORE_RANGE } from '../types'
+import type { BracketProfile, PeakConsistency } from './dungeons'
 import type { ParseTrend } from './trends'
 
 /** Deaths/interrupts averaged over the character's best-key WCL fights. */
@@ -24,8 +23,10 @@ export interface RankingInputs {
   parseTrend: ParseTrend | null
   /** deaths/interrupts across peak-key logs; optional so older callers keep working */
   bestKeyFights?: BestKeyFightSummary | null
-  /** consideration range for the M+ score factor (Settings) */
-  scoreRange?: ScoreRange | null
+  /** color-bracket mix of all peak-key parses (grey…orange counts) */
+  bracketProfile?: BracketProfile | null
+  /** spread of parses within 2 levels of each dungeon's peak */
+  peakConsistency?: PeakConsistency | null
   now?: number
 }
 
@@ -44,13 +45,13 @@ const FACTORS: FactorSpec[] = [
     key: 'mythicPlusScore',
     label: 'M+ Score',
     source:
-      'Current-season score from the Raider.IO public API, mapped onto the consideration range configured in Settings (at/below the minimum → 0, at/above the maximum → 100, linear in between).',
-    compute: ({ mythicPlusScore: s, scoreRange }) => {
+      'Current-season Raider.IO score on a fixed 0–4500 scale with a top-heavy curve — (score/4500)^2.5 — because rating gaps at the top are enormous skill gaps: 3000 → 36, 3500 → 53, 3800 → 65, 4000 → 74, 4300 → 88, 4500 → 100.',
+    compute: ({ mythicPlusScore: s }) => {
       if (s == null) return { value: null, explanation: 'No Raider.IO score available.' }
-      const { min, max } = scoreRange && scoreRange.max > scoreRange.min ? scoreRange : DEFAULT_SCORE_RANGE
+      const value = clamp(100 * Math.pow(Math.min(s, 4500) / 4500, 2.5))
       return {
-        value: clamp(((s - min) / (max - min)) * 100),
-        explanation: `${Math.round(s)} rating within the ${min}–${max} consideration range.`
+        value,
+        explanation: `${Math.round(s)} rating → ${Math.round(value)} on the 0–4500 curve (top-heavy: 4.3k is worth far more than 4.0k).`
       }
     }
   },
@@ -98,39 +99,29 @@ const FACTORS: FactorSpec[] = [
           }
   },
   {
-    key: 'averageKeyLevel',
-    label: 'Average Key Level',
-    source:
-      'Mean key level across every run visible through the Raider.IO API (best, alternate, recent and weekly lists merged, deduplicated). +25 ≈ 100.',
-    compute: ({ reliability: r }) =>
-      !r
-        ? { value: null, explanation: 'No visible runs.' }
-        : {
-            value: clamp(r.averageKeyLevel * 4),
-            explanation: `Average +${r.averageKeyLevel.toFixed(1)} across ${r.sampleSize} visible runs.`
-          }
-  },
-  {
     key: 'wclMedianParse',
     label: 'Median Parse',
     source:
-      'Median of every logged Warcraft Logs M+ parse this season — each parse is the percentile among players at the SAME key level, as on the WCL character page. Derived from the parse timeline (raid zone rankings are not fetched on profile open to conserve API points).',
+      'Median of every logged Warcraft Logs M+ parse this season (percentile vs the same key level, as on the WCL character page), pushed through a curve that rewards high medians: 50 → 33, 75 → 63, 90 → 84, 100 → 100.',
     compute: ({ wclMedianParse: m }) =>
       m == null
         ? { value: null, explanation: 'No logged Warcraft Logs M+ parses this season.' }
-        : { value: Math.round(m), explanation: `Median M+ parse percentile ${Math.round(m)}.` }
+        : {
+            value: Math.round(100 * Math.pow(m / 100, 1.6)),
+            explanation: `Median M+ parse percentile ${Math.round(m)} (curved — high medians count extra).`
+          }
   },
   {
     key: 'parseConsistency',
     label: 'Parse Consistency',
     source:
-      'Standard deviation of every logged Warcraft Logs M+ parse (percentile vs the same key level). ±0 → 100, ±40 or wider → 0.',
-    compute: ({ parseTrend: t }) =>
-      !t
-        ? { value: null, explanation: 'Not enough logged fights.' }
+      'Of every parse within 2 key levels of each dungeon\'s peak, the share that landed blue or better (≥ 50th percentile) — how reliably they deliver at their ceiling. Deliberately not a spread measure: logging many runs must not count against anyone. Needs 5+ parses near peak.',
+    compute: ({ peakConsistency: c }) =>
+      !c
+        ? { value: null, explanation: 'Fewer than 5 logged parses within 2 levels of peak keys.' }
         : {
-            value: clamp(100 - t.consistency * 2.5),
-            explanation: `Std deviation ${t.consistency.toFixed(1)} percentile points over ${t.count} parses (lower is steadier).`
+            value: Math.round(c.share * 100),
+            explanation: `${Math.round(c.share * c.count)} of ${c.count} near-peak parses were blue or better.`
           }
   },
   {
@@ -150,15 +141,38 @@ const FACTORS: FactorSpec[] = [
           }
   },
   {
+    key: 'parseBrackets',
+    label: 'Peak Parse Brackets',
+    source:
+      'Bracket mix of the single BEST parse from each dungeon\'s best key — up to 8 values, the same numbers as the scouting table\'s Best Parse column. Grey 0, green 25, blue 55, purple 80, orange+ 100; the value is their average. Needs 4+ dungeons with logs.',
+    compute: ({ bracketProfile: b }) => {
+      if (!b || b.total < 4)
+        return { value: null, explanation: 'Fewer than 4 dungeons with logged best-key parses — no bracket mix to judge.' }
+      const value =
+        (b.grey * 0 + b.green * 25 + b.blue * 55 + b.purple * 80 + b.orange * 100) / b.total
+      const parts = [
+        b.orange && `${b.orange} orange`,
+        b.purple && `${b.purple} purple`,
+        b.blue && `${b.blue} blue`,
+        b.green && `${b.green} green`,
+        b.grey && `${b.grey} grey`
+      ].filter(Boolean)
+      return {
+        value: clamp(value),
+        explanation: `${parts.join(', ')} across ${b.total} dungeon best parses.`
+      }
+    }
+  },
+  {
     key: 'bestKeyDeaths',
     label: 'Deaths in Best Keys',
     source:
-      'Death counts from the Warcraft Logs Deaths table of each dungeon\'s best-parse fight at its peak key level. Fewer deaths per run scores higher (0 → 100, 4+ per run → 0).',
+      'Death counts from the Warcraft Logs Deaths table of each dungeon\'s best-parse fight at its peak key level. Fewer deaths per run scores higher (0 → 100, ~3.3+ per run → 0).',
     compute: ({ bestKeyFights: f }) =>
       !f || f.fights === 0
         ? { value: null, explanation: 'No logged best-key fights to count deaths from.' }
         : {
-            value: clamp(100 - f.avgDeaths * 25),
+            value: clamp(100 - f.avgDeaths * 30),
             explanation: `${f.avgDeaths.toFixed(1)} deaths per run across ${f.fights} peak-key logs (fewer is better).`
           }
   },

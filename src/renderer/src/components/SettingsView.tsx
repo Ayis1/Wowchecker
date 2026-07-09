@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react'
-import type { RankingWeights, ScoreRange, WclRateLimit } from '@shared/types'
-import { DEFAULT_SCORE_RANGE, DEFAULT_WEIGHTS } from '@shared/types'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import type { RankingWeights, WclRateLimit } from '@shared/types'
+import { DEFAULT_WEIGHTS } from '@shared/types'
 import { FACTOR_LABELS } from '@shared/analysis/ranking'
 import { api } from '../api'
-import { useScoreRange, useWeights } from '../hooks/queries'
-import { Button, Input } from './kit'
+import { useWeights } from '../hooks/queries'
+import { Button } from './kit'
 import { Card, ErrorBox, HelpTip, Skeleton } from './ui'
 
 /**
@@ -14,6 +15,9 @@ import { Card, ErrorBox, HelpTip, Skeleton } from './ui'
 export function SettingsView(): React.JSX.Element {
   const { weights, saveWeights } = useWeights()
   const [draft, setDraft] = useState<RankingWeights | null>(null)
+  // numbers-first UX: weights render as plain numbers; exactly one factor at a
+  // time expands into a slider (click its row to edit, click again to close)
+  const [editing, setEditing] = useState<keyof RankingWeights | null>(null)
 
   useEffect(() => {
     if (weights) setDraft(weights)
@@ -45,108 +49,109 @@ export function SettingsView(): React.JSX.Element {
         {!draft ? (
           <Skeleton className="h-24" />
         ) : (
-          <div className="grid grid-cols-2 gap-x-8 gap-y-3">
-            {(Object.keys(DEFAULT_WEIGHTS) as (keyof RankingWeights)[]).map((key) => (
-              <label key={key} className="flex items-center gap-3 text-[12px]">
-                <span className="w-40 shrink-0 text-zinc-400">{FACTOR_LABELS[key]}</span>
-                <input
-                  type="range"
-                  min={0}
-                  max={40}
-                  value={draft[key]}
-                  onChange={(e) => setDraft({ ...draft, [key]: Number(e.target.value) })}
-                  className="h-1 flex-1 cursor-pointer appearance-none rounded-full bg-white/10 accent-[#e8b64a]"
-                />
-                <span className="w-6 text-right font-mono text-[11px] text-zinc-400">
-                  {draft[key]}
-                </span>
-              </label>
-            ))}
+          <div className="grid grid-cols-1 gap-x-6 gap-y-1 md:grid-cols-2">
+            {(Object.keys(DEFAULT_WEIGHTS) as (keyof RankingWeights)[]).map((key) => {
+              const active = editing === key
+              return (
+                <div key={key} className="text-[12px]">
+                  <button
+                    onClick={() => setEditing(active ? null : key)}
+                    title={active ? 'Close the slider' : 'Click to adjust this weight'}
+                    className={`flex w-full items-center justify-between rounded-md border px-2.5 py-1.5 text-left transition-colors ${
+                      active
+                        ? 'border-gold-400/40 bg-gold-400/5'
+                        : 'border-transparent hover:border-line-strong hover:bg-white/[0.02]'
+                    }`}
+                  >
+                    <span className="text-zinc-400">{FACTOR_LABELS[key]}</span>
+                    <span
+                      className={`font-mono text-[12.5px] font-semibold ${
+                        active ? 'text-gold-300' : 'text-zinc-300'
+                      }`}
+                    >
+                      {draft[key]}
+                    </span>
+                  </button>
+                  {active && (
+                    <div className="pop px-2.5 pt-1.5 pb-1">
+                      <input
+                        type="range"
+                        min={0}
+                        max={40}
+                        autoFocus
+                        value={draft[key]}
+                        onChange={(e) => setDraft({ ...draft, [key]: Number(e.target.value) })}
+                        className="h-1 w-full cursor-pointer appearance-none rounded-full bg-white/10 accent-[#e8b64a]"
+                      />
+                    </div>
+                  )}
+                </div>
+              )
+            })}
           </div>
         )}
-        <p className="mt-3 text-[10.5px] text-zinc-600">
-          Weights apply to every profile and to applicant ranking. Factors without data are
-          skipped and the remaining weights renormalized — see any profile&apos;s Statistics tab
-          for the resulting breakdown.
+        <p className="mt-3 text-[12px] text-zinc-600">
+          Click a factor to adjust its weight. Weights apply to every profile and to applicant
+          ranking. Factors without data are skipped and the remaining weights renormalized — see
+          any profile&apos;s Statistics tab for the resulting breakdown.
         </p>
       </Card>
 
-      <ScoreRangeCard />
       <ApiUsageCard />
+      <DataCacheCard />
     </div>
   )
 }
 
-/** M+ score consideration range: below min scores 0, above max scores 100. */
-function ScoreRangeCard(): React.JSX.Element {
-  const { scoreRange, saveScoreRange } = useScoreRange()
-  const [draft, setDraft] = useState<ScoreRange | null>(null)
+/** Local API-cache footprint + a clear button (favorites/comments untouched). */
+function DataCacheCard(): React.JSX.Element {
+  const qc = useQueryClient()
+  const stats = useQuery({ queryKey: ['cacheStats'], queryFn: api.getCacheStats })
+  const [cleared, setCleared] = useState<number | null>(null)
+  const [busy, setBusy] = useState(false)
 
-  useEffect(() => {
-    if (scoreRange) setDraft(scoreRange)
-  }, [scoreRange])
-
-  const valid = draft != null && draft.max > draft.min && draft.min >= 0
-  const dirty =
-    draft && scoreRange && (draft.min !== scoreRange.min || draft.max !== scoreRange.max)
-
-  const num = (v: string): number => {
-    const n = Number(v)
-    return Number.isFinite(n) ? Math.round(n) : 0
+  const clear = async (): Promise<void> => {
+    setBusy(true)
+    try {
+      const n = await api.clearCache()
+      setCleared(n)
+      // renderer-side query cache would otherwise keep serving the old data
+      qc.invalidateQueries()
+    } finally {
+      setBusy(false)
+    }
   }
+
+  const fmtBytes = (b: number): string =>
+    b >= 1_048_576 ? `${(b / 1_048_576).toFixed(1)} MB` : `${Math.ceil(b / 1024)} KB`
 
   return (
     <Card
-      title="M+ Score Range"
-      className="rise rise-2"
+      title="Data & Cache"
+      className="rise rise-4"
       aside={
-        <div className="flex items-center gap-2">
-          <Button variant="ghost" size="sm" onClick={() => setDraft(DEFAULT_SCORE_RANGE)}>
-            Reset default
-          </Button>
-          <Button
-            variant="primary"
-            size="sm"
-            onClick={() => draft && valid && saveScoreRange(draft)}
-            disabled={!dirty || !valid}
-          >
-            Save
-          </Button>
-        </div>
+        <Button variant="danger" size="sm" onClick={clear} disabled={busy}>
+          {busy ? 'Clearing…' : 'Clear cached API data'}
+        </Button>
       }
     >
-      {!draft ? (
-        <Skeleton className="h-12" />
-      ) : (
-        <div className="flex items-center gap-3 text-[12px]">
-          <span className="flex items-center gap-1.5 text-zinc-400">
-            Consideration range
-            <HelpTip text="The M+ Score ranking factor maps a player's Raider.IO score onto this range: at or below the minimum scores 0, at or above the maximum scores 100, linear in between. Example: 3500–4300 means anyone under 3500 isn't considered at all and anyone over 4300 is maxed." />
-          </span>
-          <Input
-            type="number"
-            step={50}
-            min={0}
-            value={draft.min}
-            onChange={(e) => setDraft({ ...draft, min: num(e.target.value) })}
-            className="h-8 w-24 text-right"
-          />
-          <span className="text-zinc-600">to</span>
-          <Input
-            type="number"
-            step={50}
-            min={0}
-            value={draft.max}
-            onChange={(e) => setDraft({ ...draft, max: num(e.target.value) })}
-            className="h-8 w-24 text-right"
-          />
-          {!valid && <span className="text-[11px] text-red-400">max must be above min</span>}
-        </div>
+      <div className="flex items-center gap-1.5 text-[12px] text-zinc-400">
+        <span>
+          {stats.data
+            ? `${stats.data.rows} cached API responses · ${fmtBytes(stats.data.bytes)} on disk`
+            : 'Reading cache…'}
+        </span>
+        <HelpTip text="Every Blizzard / Raider.IO / Warcraft Logs response is cached locally with a TTL so repeat scouting is instant and cheap. Clearing forces fresh fetches on the next profile open — favorites, comments, blacklist and settings are never touched." />
+      </div>
+      {cleared != null && (
+        <p className="mt-2 text-[11px] text-emerald-400">
+          Cleared {cleared} cached responses — profiles refetch fresh data on next open.
+        </p>
       )}
-      <p className="mt-3 text-[10.5px] text-zinc-600">
-        Replaces the old fixed 3800 ceiling. Set it to the score band you actually recruit in —
-        e.g. 3500–4300 — so differences inside the band matter and everyone above it is
-        treated as equally maxed.
+      <p className="mt-3 text-[12px] leading-relaxed text-zinc-600">
+        Clearing is useful after an upstream outage (stale empty snapshots heal immediately) or
+        when a profile looks obviously wrong. Day-to-day you never need it — TTLs and the
+        per-player ↻ button handle freshness.
       </p>
     </Card>
   )
@@ -221,7 +226,7 @@ function ApiUsageCard(): React.JSX.Element {
           )}
           {state.phase === 'error' && <ErrorBox error={state.error} compact />}
         </div>
-        <p className="text-[10.5px] leading-relaxed text-zinc-600">
+        <p className="text-[12px] leading-relaxed text-zinc-600">
           Blizzard and Raider.IO don&apos;t offer a usage-query endpoint. Blizzard allows ~36,000
           requests/hour per client and answers 429 when exceeded; Raider.IO applies dynamic
           per-IP limits, also via 429. Both are far above what this app generates — Warcraft

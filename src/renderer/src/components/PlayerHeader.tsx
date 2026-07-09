@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { CharacterKey, CharacterSummary, RankingResult, RioProfile } from '@shared/types'
 import type { PlayerTag } from '@shared/analysis/tags'
 import { CLASS_COLORS, scoreColor } from '@shared/wow'
@@ -6,6 +6,102 @@ import { fmtRelative, capitalize } from '../format'
 import { playerId, useBlacklist, useFavorites, useRefreshCharacter } from '../hooks/queries'
 import { QuickComment } from './QuickComment'
 import { HoverTip, Skeleton } from './ui'
+
+/**
+ * External profile links, all constructible from the character key alone (the
+ * WCL name-based URL resolves without needing the numeric character id).
+ * Rendered as compact brand-colored chips; open in the default browser.
+ */
+function externalLinks(
+  k: CharacterKey
+): { label: string; title: string; href: string; color: string; icon: string; invert?: boolean }[] {
+  const name = encodeURIComponent(k.name)
+  return [
+    {
+      label: 'WCL',
+      title: 'Open on Warcraft Logs',
+      href: `https://www.warcraftlogs.com/character/${k.region}/${k.realm}/${name}`,
+      color: '#f8b700',
+      icon: 'https://assets.rpglogs.com/img/warcraft/favicon.png'
+    },
+    {
+      label: 'RIO',
+      title: 'Open on Raider.IO',
+      href: `https://raider.io/characters/${k.region}/${k.realm}/${name}`,
+      color: '#ff8000',
+      // rio's favicon is solid black — CSS-inverted to white below
+      icon: 'https://cdn.raiderio.net/images/favicon.png',
+      invert: true
+    },
+    {
+      label: 'SIM',
+      title: 'Quick sim on Raidbots',
+      href: `https://www.raidbots.com/simbot/quick?region=${k.region}&realm=${k.realm}&name=${name}`,
+      color: '#38bdf8',
+      icon: 'https://www.raidbots.com/favicon.ico'
+    },
+    {
+      label: 'ARMORY',
+      title: 'Open on the Blizzard Armory',
+      href: `https://worldofwarcraft.blizzard.com/en-us/character/${k.region}/${k.realm}/${name}`,
+      color: '#8bb8f8',
+      // hashed asset URL from the site's own <link rel="icon"> — if it ever
+      // rots, onError falls back to the text chip below
+      icon: 'https://assets-bwa.worldofwarcraft.blizzard.com/static/wow-icon-32x32.1a38d7c1c3d8df560d53f5c2ad5442c0401edf83.png'
+    }
+  ]
+}
+
+/**
+ * Real site icon (each site's own favicon, CSP-allowlisted). Offline or a
+ * rotted URL → falls back to the colored text chip, so links never disappear.
+ */
+function LinkIcon({ link }: { link: ReturnType<typeof externalLinks>[number] }): React.JSX.Element {
+  const [failed, setFailed] = useState(false)
+  if (failed)
+    return (
+      <a
+        href={link.href}
+        target="_blank"
+        rel="noreferrer"
+        title={link.title}
+        className="rounded border border-line-strong bg-white/[0.03] px-1.5 py-px font-display text-[8.5px] font-bold tracking-[0.08em] uppercase opacity-80 transition-all hover:border-gold-400/40 hover:opacity-100"
+        style={{ color: link.color }}
+      >
+        {link.label}
+      </a>
+    )
+  return (
+    <a
+      href={link.href}
+      target="_blank"
+      rel="noreferrer"
+      title={link.title}
+      className="flex items-center opacity-70 transition-all hover:scale-110 hover:opacity-100"
+    >
+      <img
+        src={link.icon}
+        alt={link.label}
+        onError={() => setFailed(true)}
+        className={`h-[18px] w-[18px] rounded-[4px] ${link.invert ? 'brightness-0 invert' : ''}`}
+      />
+    </a>
+  )
+}
+
+/** Shuffling placeholder while the recommendation is still being computed. */
+function RollingNumber(): React.JSX.Element {
+  const [n, setN] = useState(50)
+  useEffect(() => {
+    const t = setInterval(() => setN(15 + Math.floor(Math.random() * 80)), 110)
+    return () => clearInterval(t)
+  }, [])
+  return (
+    <span className="font-display text-[34px] font-bold leading-none text-zinc-700 tabular-nums opacity-80">
+      {n}
+    </span>
+  )
+}
 
 export function PlayerHeader({
   charKey,
@@ -29,6 +125,14 @@ export function PlayerHeader({
   const { toggleBlacklisted, isListed } = useBlacklist()
   const { refresh, refreshing } = useRefreshCharacter(charKey)
   const [quickComment, setQuickComment] = useState(false)
+  const [copied, setCopied] = useState(false)
+
+  const copyName = (): void => {
+    if (!character) return
+    void navigator.clipboard.writeText(character.name)
+    setCopied(true)
+    setTimeout(() => setCopied(false), 1200)
+  }
 
   if (loading || !character) {
     return (
@@ -60,7 +164,7 @@ export function PlayerHeader({
 
   return (
     <div
-      className={`relative z-10 flex items-center gap-4 border-b bg-ink-900 px-6 py-4 ${
+      className={`rise relative z-10 flex items-center gap-4 border-b bg-ink-900 px-6 py-4 max-lg:flex-wrap ${
         listed ? 'border-red-500/40' : 'border-line'
       }`}
     >
@@ -90,11 +194,18 @@ export function PlayerHeader({
         <div>
           <div className="flex items-baseline gap-2.5">
             <h1
-              className="selectable font-display text-[26px] font-bold leading-none tracking-wide"
+              onClick={copyName}
+              title="Click to copy the character name"
+              className="selectable cursor-pointer font-display text-[26px] font-bold leading-none tracking-wide transition-opacity hover:opacity-85"
               style={{ color: classColor }}
             >
               {character.name}
             </h1>
+            {copied && (
+              <span className="pop rounded border border-emerald-500/30 bg-emerald-500/10 px-1.5 py-px text-[10px] text-emerald-400">
+                copied
+              </span>
+            )}
             <span className="selectable text-[13px] text-zinc-500">
               {character.realmName} · {charKey.region.toUpperCase()}
             </span>
@@ -161,7 +272,7 @@ export function PlayerHeader({
               </span>
             )}
           </div>
-          <div className="mt-1.5 flex items-center gap-2 text-[12.5px] text-zinc-400">
+          <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[12.5px] text-zinc-400">
             <span style={{ color: classColor }} className="font-medium">
               {character.activeSpec} {character.className}
             </span>
@@ -175,6 +286,11 @@ export function PlayerHeader({
             {character.guild && <span className="text-zinc-500">&lt;{character.guild}&gt;</span>}
             <span className="text-zinc-600">
               last seen {fmtRelative(character.lastLoginTimestamp)}
+            </span>
+            <span className="ml-1 flex items-center gap-1">
+              {externalLinks(charKey).map((l) => (
+                <LinkIcon key={l.label} link={l} />
+              ))}
             </span>
           </div>
           {tagsSettling ? (
@@ -207,7 +323,21 @@ export function PlayerHeader({
       </div>
 
       <div className="relative ml-auto flex items-center gap-7">
-        {recommendation && recommendation.dataCoverage > 0 && (
+        {tagsSettling ? (
+          /* sources still streaming in — shuffle digits so it reads as "computing" */
+          <div className="text-right" title="Crunching runs, logs and parses…">
+            <div className="font-display text-[10px] font-semibold tracking-[0.2em] text-zinc-500 uppercase">
+              Recommendation
+            </div>
+            <div className="flex items-baseline justify-end gap-1">
+              <RollingNumber />
+              <span className="font-mono text-[11px] text-zinc-700">/100</span>
+            </div>
+            <div className="mt-0.5 animate-pulse text-[10px] tracking-wide text-zinc-600 uppercase">
+              computing…
+            </div>
+          </div>
+        ) : recommendation && recommendation.dataCoverage > 0 && (
           <div className="text-right" title="Weighted recommendation — see the Statistics tab for the full breakdown">
             <div className="font-display text-[10px] font-semibold tracking-[0.2em] text-zinc-500 uppercase">
               Recommendation

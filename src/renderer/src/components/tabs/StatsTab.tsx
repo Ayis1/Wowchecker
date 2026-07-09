@@ -54,7 +54,7 @@ export function StatsTab({ charKey }: { charKey: CharacterKey }): React.JSX.Elem
         ) : (
           <Skeleton className="h-16" />
         )}
-        <p className="mt-3 text-[10.5px] text-zinc-600">
+        <p className="mt-3 text-[12px] text-zinc-600">
           Generated deterministically from the metrics on this profile — no opinions, only numbers.
         </p>
       </Card>
@@ -62,7 +62,7 @@ export function StatsTab({ charKey }: { charKey: CharacterKey }): React.JSX.Elem
       {/* ranking breakdown */}
       <Card
         title="Recommendation Breakdown"
-        help="Each factor is normalized to 0–100, multiplied by its weight (Settings view) and summed. Factors without data are skipped and the remaining weights renormalized — data coverage shows how much weight was actually backed by data."
+        help="Every factor gets a 0–100 grade from its data. The final score is simply the weighted average of the graded factors — a factor worth 25% of the weight contributes a quarter of its grade. Factors without data are left out and the rest split the pie."
         className="rise rise-2"
         aside={
           <span className="font-mono text-[10.5px] text-zinc-500">
@@ -82,40 +82,60 @@ export function StatsTab({ charKey }: { charKey: CharacterKey }): React.JSX.Elem
               / 100 weighted
             </div>
           </div>
-          <div className="min-w-0 flex-1 space-y-2">
-            {ranking.factors.map((f) => (
-              <div key={f.key} className="group">
-                <div className="flex items-baseline justify-between text-[12px]">
-                  <span className="flex items-center gap-1.5 text-zinc-300">
-                    {f.label}
-                    <HelpTip text={f.source} />
-                  </span>
-                  <span className="font-mono text-[11px] text-zinc-500">
-                    {f.value != null ? (
-                      <>
-                        {Math.round(f.value)} × w{f.weight} →{' '}
-                        <span className="text-zinc-300">{f.contribution.toFixed(1)}</span>
-                      </>
-                    ) : (
-                      'no data'
-                    )}
-                  </span>
-                </div>
-                <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-white/5">
-                  {f.value != null && (
-                    <div
-                      className="h-full rounded-full"
-                      style={{ width: `${f.value}%`, background: scoreTone(f.value), opacity: 0.8 }}
-                    />
-                  )}
-                </div>
-                <p className="mt-0.5 text-[10.5px] text-zinc-600">{f.explanation}</p>
-              </div>
-            ))}
+          <div className="min-w-0 flex-1 space-y-2.5">
+            {(() => {
+              const usedWeight = ranking.factors.reduce(
+                (a, f) => a + (f.value != null ? f.weight : 0),
+                0
+              )
+              // biggest movers first; factors without data sink to the bottom
+              const ordered = [...ranking.factors].sort((a, b) => {
+                if ((a.value == null) !== (b.value == null)) return a.value == null ? 1 : -1
+                return b.contribution - a.contribution
+              })
+              return ordered.map((f) => {
+                const share = usedWeight > 0 ? Math.round((f.weight / usedWeight) * 100) : 0
+                return (
+                  <div key={f.key} className="group">
+                    <div className="flex items-baseline justify-between gap-3 text-[12px]">
+                      <span className="flex items-center gap-1.5 text-zinc-300">
+                        {f.label}
+                        <HelpTip text={f.source} />
+                        {f.value != null && (
+                          <span className="text-[10px] text-zinc-600">{share}% of weight</span>
+                        )}
+                      </span>
+                      {f.value != null ? (
+                        <span className="shrink-0 font-mono text-[11.5px]">
+                          <span style={{ color: scoreTone(f.value) }}>{Math.round(f.value)}</span>
+                          <span className="text-zinc-600">/100 · </span>
+                          <span className="font-semibold text-zinc-200">
+                            +{f.contribution.toFixed(1)} pts
+                          </span>
+                        </span>
+                      ) : (
+                        <span className="shrink-0 font-mono text-[11px] text-zinc-600">no data</span>
+                      )}
+                    </div>
+                    <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-white/5">
+                      {f.value != null && (
+                        <div
+                          className="h-full rounded-full"
+                          style={{ width: `${f.value}%`, background: scoreTone(f.value), opacity: 0.8 }}
+                        />
+                      )}
+                    </div>
+                    <p className="mt-0.5 text-[11.5px] text-zinc-600">{f.explanation}</p>
+                  </div>
+                )
+              })
+            })()}
           </div>
         </div>
-        <p className="mt-3 text-[10.5px] text-zinc-600">
-          Factor weights are configured app-wide in the Settings view (sidebar).
+        <p className="mt-3 text-[12px] text-zinc-600">
+          How it works: each factor is graded 0–100 from the APIs, the grades are averaged using
+          the weights from Settings, and that average IS the score — nothing else is added.
+          Sorted by contribution, biggest movers first.
         </p>
       </Card>
 

@@ -6,10 +6,9 @@ import type {
   RankingWeights,
   RecentSearch,
   Region,
-  ScoreRange,
   WclMetric
 } from '@shared/types'
-import { DEFAULT_SCORE_RANGE, DEFAULT_WEIGHTS } from '@shared/types'
+import { DEFAULT_WEIGHTS } from '@shared/types'
 import * as blizzard from './api/blizzard'
 import * as rio from './api/raiderio'
 import * as wcl from './api/warcraftlogs'
@@ -26,6 +25,28 @@ const h = <A extends unknown[], T>(
   source: ApiError['source'],
   fn: (...args: A) => T | Promise<T>
 ): ChannelHandler => ({ source, fn: fn as ChannelHandler['fn'] })
+
+/** Every default weight set that ever shipped — used to detect "never customized". */
+const LEGACY_DEFAULT_WEIGHT_SETS: Record<string, number>[] = [
+  // 2026-07-09 session 20 (consistency/brackets at 25)
+  { mythicPlusScore: 40, highestTimedKey: 10, recentActivity: 8, abandonRate: 5, wclMedianParse: 15, parseConsistency: 25, improvementTrend: 3, bestKeyDeaths: 15, bestKeyInterrupts: 5, parseBrackets: 25 },
+  // session-20 in-place patch state (user's brackets tweak + consistency fix)
+  { mythicPlusScore: 40, highestTimedKey: 10, recentActivity: 8, abandonRate: 5, wclMedianParse: 15, parseConsistency: 25, improvementTrend: 3, bestKeyDeaths: 15, bestKeyInterrupts: 5, parseBrackets: 30 },
+  // 2026-07-09 session 18 (parseBrackets added at 10, consistency still 10)
+  { mythicPlusScore: 40, highestTimedKey: 10, recentActivity: 8, abandonRate: 5, wclMedianParse: 15, parseConsistency: 10, improvementTrend: 3, bestKeyDeaths: 15, bestKeyInterrupts: 5, parseBrackets: 10 },
+  // 2026-07-09 session 15 (averageKeyLevel removed, pre-parseBrackets)
+  { mythicPlusScore: 40, highestTimedKey: 10, recentActivity: 8, abandonRate: 5, wclMedianParse: 15, parseConsistency: 10, improvementTrend: 3, bestKeyDeaths: 15, bestKeyInterrupts: 5 },
+  // 2026-07-08 session 11 (incl. averageKeyLevel, deaths/kicks at 5)
+  { mythicPlusScore: 35, highestTimedKey: 10, recentActivity: 15, abandonRate: 10, averageKeyLevel: 5, wclMedianParse: 15, parseConsistency: 5, improvementTrend: 5, bestKeyDeaths: 5, bestKeyInterrupts: 5 },
+  // pre-session-11 (before deaths/kicks factors existed)
+  { mythicPlusScore: 25, highestTimedKey: 15, recentActivity: 15, abandonRate: 15, averageKeyLevel: 5, wclMedianParse: 15, parseConsistency: 5, improvementTrend: 5 }
+]
+
+const sameWeights = (a: Record<string, unknown>, b: Record<string, number>): boolean => {
+  const ak = Object.keys(a).sort()
+  const bk = Object.keys(b).sort()
+  return ak.length === bk.length && ak.every((k, i) => k === bk[i] && a[k] === b[k])
+}
 
 /**
  * The app's entire typed API surface, keyed by channel. Electron registers
@@ -79,6 +100,8 @@ export const channelHandlers: Record<string, ChannelHandler> = {
   // Force-refresh: rows fetched before this moment stop being served but stay
   // on disk as the outage-armor fallback (see Store.forceRefresh).
   'app:refreshCharacter': h('app', (playerId: string) => getStore().forceRefresh(playerId)),
+  'app:cache:stats': h('app', () => getStore().cacheStats()),
+  'app:cache:clear': h('app', () => getStore().clearCache()),
   'app:comments:get': h('app', (playerId: string) => getStore().getComments(playerId)),
   'app:comments:add': h('app', (playerId: string, text: string) =>
     getStore().addComment(playerId, text)
@@ -87,7 +110,14 @@ export const channelHandlers: Record<string, ChannelHandler> = {
   'app:comments:playerIds': h('app', () => getStore().commentedPlayerIds()),
   'app:weights:get': h('app', () => {
     // merge over defaults so factor renames/additions never yield undefined weights
-    const stored = getStore().getSetting<Partial<RankingWeights>>('rankingWeights', DEFAULT_WEIGHTS)
+    const stored = getStore().getSetting<Record<string, number>>('rankingWeights', {
+      ...DEFAULT_WEIGHTS
+    })
+    // stored sets that exactly equal a PREVIOUS default set were never really
+    // customized — upgrade them to the current defaults (real edits stay put)
+    if (LEGACY_DEFAULT_WEIGHT_SETS.some((l) => sameWeights(stored, l))) {
+      return { ...DEFAULT_WEIGHTS }
+    }
     const merged = { ...DEFAULT_WEIGHTS }
     for (const k of Object.keys(DEFAULT_WEIGHTS) as (keyof RankingWeights)[]) {
       if (typeof stored[k] === 'number') merged[k] = stored[k]
@@ -98,12 +128,7 @@ export const channelHandlers: Record<string, ChannelHandler> = {
     getStore().setSetting('rankingWeights', weights)
   ),
   'app:region:get': h('app', () => getStore().getSetting<Region>('region', 'eu')),
-  'app:region:set': h('app', (region: Region) => getStore().setSetting('region', region)),
-  'app:scoreRange:get': h('app', () => {
-    const stored = getStore().getSetting<Partial<ScoreRange>>('scoreRange', DEFAULT_SCORE_RANGE)
-    return typeof stored.min === 'number' && typeof stored.max === 'number' && stored.max > stored.min
-      ? { min: stored.min, max: stored.max }
-      : DEFAULT_SCORE_RANGE
-  }),
-  'app:scoreRange:set': h('app', (range: ScoreRange) => getStore().setSetting('scoreRange', range))
+  'app:region:set': h('app', (region: Region) => getStore().setSetting('region', region))
+  // NOTE: app:scoreRange:* removed — the M+ score factor uses a fixed 0–4500
+  // top-heavy curve now (everyone judged on the same scale).
 }

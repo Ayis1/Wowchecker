@@ -7,6 +7,18 @@ import { getStore } from '../cache/db'
 let workerPromise: ReturnType<typeof createWorker> | null = null
 let cacheDir = '.'
 
+/**
+ * The tesseract worker is a single stateful pipeline (setParameters mutates it
+ * globally), so concurrent parseScreenshot calls must run one at a time —
+ * interleaving would leak SINGLE_BLOCK mode into another request's full pass.
+ */
+let ocrChain: Promise<unknown> = Promise.resolve()
+function serialized<T>(run: () => Promise<T>): Promise<T> {
+  const p = ocrChain.then(run, run)
+  ocrChain = p.catch(() => undefined)
+  return p
+}
+
 /** Where the language files (~40MB for the full set) are cached (set to Electron userData at boot). */
 export function setOcrCacheDir(dir: string): void {
   cacheDir = dir
@@ -98,7 +110,7 @@ export async function parseScreenshot(dataUrl: string): Promise<OcrResult> {
   const buffer = Buffer.from(base64, 'base64')
   const hash = createHash('sha256').update(buffer).digest('hex').slice(0, 24)
   // v4 pipeline (v3 + EMEA language coverage); key by scale so tuning invalidates
-  return getStore().cached(`ocr4:s${UPSCALE}:${hash}`, 30 * 86_400, async () => {
+  return getStore().cached(`ocr4:s${UPSCALE}:${hash}`, 30 * 86_400, () => serialized(async () => {
     const worker = await getWorker()
     const full = await worker.recognize(buffer, {}, { blocks: true, text: true })
     const fallback = (): OcrResult => ({
@@ -122,5 +134,5 @@ export async function parseScreenshot(dataUrl: string): Promise<OcrResult> {
     } finally {
       await worker.setParameters({ tessedit_pageseg_mode: PSM.AUTO })
     }
-  })
+  }))
 }
