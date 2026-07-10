@@ -42,6 +42,11 @@ OP.GG-style WoW Mythic+ scouting desktop app. Electron 43 + React 19 + TS + Tail
 
 ## Session log (newest first)
 
+- **2026-07-10 (24)**: Docs only — audited the abandoned-runs pipeline end to
+  end and wrote docs/abandoned-runs.md (current flow, measured 26-pt keyRuns
+  cost, 5 limitations incl. same-dungeon-same-level merge undercounting
+  abandons, ranked improvements: per-report immutable cache → deeper scan →
+  persistent accumulation → duplicate-key splitting). No app code changed.
 - **2026-07-09 (23)**: Ranking round 4 — two systemic bugs: (a) peak metrics
   anchored on max LOGGED key per dungeon, so one junk depleted log poisoned
   Best Avg Parse/brackets/deaths (Andymeow: 7×100+one 0 = 87.5 while the table
