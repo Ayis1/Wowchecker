@@ -30,6 +30,26 @@ describe('parseLfgExport', () => {
     expect(res.players).toContainEqual({ region: 'eu', realm: 'amanthul', name: 'hoignar' })
   })
 
+  it('tags nested-array parties as stacks with distinct ordinals', () => {
+    const res = parseLfgExport(SAMPLE)!
+    // two premades in the sample → two ordinals, members share theirs
+    expect(res.stacks['eu/frostmane/eyu']).toBe(1)
+    expect(res.stacks['eu/amanthul/hoignar']).toBe(1)
+    expect(res.stacks['eu/tarren-mill/dzusky']).toBe(2)
+    expect(res.stacks['eu/tarren-mill/pommpad']).toBe(2)
+    // solo applicants carry no stack
+    expect(res.stacks['eu/tarren-mill/bombahdeath']).toBeUndefined()
+    expect(Object.keys(res.stacks)).toHaveLength(4)
+  })
+
+  it('a nested array with a single valid player is not a stack', () => {
+    const res = parseLfgExport(
+      JSON.stringify({ queue: [['1-Solo-draenor'], '1-Other-kazzak'], region: 'eu' })
+    )!
+    expect(res.players).toHaveLength(2)
+    expect(res.stacks).toEqual({})
+  })
+
   it('group-only exports yield no cards', () => {
     expect(parseLfgExport(JSON.stringify({ group: ['1-Iari-ravencrest'], region: 'eu' }))).toBeNull()
   })

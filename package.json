@@ -1,6 +1,6 @@
 {
   "name": "wowchecker",
-  "version": "0.0.6",
+  "version": "0.0.9",
   "description": "OP.GG-style Mythic+ player analyzer for World of Warcraft",
   "main": "./out/main/index.js",
   "author": "Johannes Pedersen",

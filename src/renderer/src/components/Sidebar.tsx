@@ -186,8 +186,8 @@ export function Sidebar({
   open?: boolean
 }): React.JSX.Element {
   const { region, setRegion } = useRegion()
-  const { recents } = useRecentSearches()
-  const { favorites, toggleFavorite } = useFavorites()
+  const { recents, loading: recentsLoading } = useRecentSearches()
+  const { favorites, toggleFavorite, loading: favsLoading } = useFavorites()
   const { isListed } = useBlacklist()
   const [dragOverFavs, setDragOverFavs] = useState(false)
   const [changelogOpen, setChangelogOpen] = useState(false)
@@ -196,62 +196,99 @@ export function Sidebar({
   const favIds = new Set(favorites.map((f) => `${f.region}/${f.realm}/${f.name}`))
   const recentsShown = recents.filter((r) => !favIds.has(`${r.region}/${r.realm}/${r.name}`))
 
-  const entryList = (items: SidebarEntry[], empty: string, kind: 'fav' | 'recent'): React.JSX.Element => (
+  // 3 layout-true placeholder rows — the lists load async on the web build and
+  // must never flash "empty" while the query is still pending
+  const listSkeleton = (
     <ul className="mt-1 space-y-px">
-      {items.length === 0 && <li className="px-3 py-1.5 text-[11.5px] text-zinc-600">{empty}</li>}
-      {items.map((it) => {
-        const active =
-          selected &&
-          selected.region === it.region &&
-          selected.realm === it.realm &&
-          selected.name === it.name
-        const listed = isListed({ region: it.region, realm: it.realm, name: it.name })
-        return (
-          <li key={`${it.region}/${it.realm}/${it.name}`}>
-            <button
-              onClick={() => onSelect({ region: it.region, realm: it.realm, name: it.name })}
-              draggable={kind === 'recent'}
-              onDragStart={(e) => e.dataTransfer.setData('application/x-wowchecker-entry', JSON.stringify(it))}
-              className={`group flex w-full items-baseline gap-2 rounded-md px-3 py-1.5 text-left transition-colors ${
-                active ? 'bg-gold-400/10' : 'hover:bg-white/[0.04]'
-              } ${listed ? 'bg-red-500/[0.06]' : ''}`}
-            >
-              {listed && (
-                <span title="Blacklisted" className="shrink-0 text-red-400">
-                  <Ban className="h-3 w-3" strokeWidth={2.5} />
-                </span>
-              )}
-              <span
-                className="truncate text-[13px] font-medium"
-                style={{ color: listed ? '#f87171' : it.className ? CLASS_COLORS[it.className] : '#d4d4d8' }}
-              >
-                {it.displayName}
-              </span>
-              <span className="ml-auto shrink-0 text-[10.5px] text-zinc-600 group-hover:text-zinc-500">
-                {it.realmName}
-              </span>
-              {/* star-on-hover: add (recents) / remove (favorites) without opening the profile */}
-              <span
-                role="button"
-                title={kind === 'fav' ? 'Remove from favorites' : 'Add to favorites'}
-                onClick={(e) => {
-                  e.stopPropagation()
-                  toggleFavorite(asFavorite(it))
-                }}
-                className={`shrink-0 leading-none transition-opacity ${
-                  kind === 'fav'
-                    ? 'text-gold-400 opacity-0 group-hover:opacity-100'
-                    : 'text-zinc-500 opacity-0 hover:text-gold-300 group-hover:opacity-100'
-                }`}
-              >
-                <Star className="h-3.5 w-3.5" fill={kind === 'fav' ? 'currentColor' : 'none'} />
-              </span>
-            </button>
-          </li>
-        )
-      })}
+      {Array.from({ length: 3 }).map((_, i) => (
+        <li key={i} className="flex items-center gap-2 px-3 py-2">
+          <span className="skeleton h-3.5 w-24" />
+          <span className="skeleton ml-auto h-3 w-16" />
+        </li>
+      ))}
     </ul>
   )
+
+  const entryList = (
+    items: SidebarEntry[],
+    empty: string,
+    kind: 'fav' | 'recent',
+    loading: boolean
+  ): React.JSX.Element => {
+    if (loading) return listSkeleton
+    return (
+      <ul className="mt-1 space-y-px">
+        {items.length === 0 && <li className="px-3 py-1.5 text-[11.5px] text-zinc-600">{empty}</li>}
+        {items.map((it) => {
+          const active =
+            selected &&
+            selected.region === it.region &&
+            selected.realm === it.realm &&
+            selected.name === it.name
+          const listed = isListed({ region: it.region, realm: it.realm, name: it.name })
+          const star = (
+            <span
+              role="button"
+              title={kind === 'fav' ? 'Remove from favorites' : 'Add to favorites'}
+              onClick={(e) => {
+                e.stopPropagation()
+                toggleFavorite(asFavorite(it))
+              }}
+              className={
+                kind === 'fav'
+                  ? 'shrink-0 leading-none text-gold-400/80 transition-colors hover:text-gold-300'
+                  : 'absolute inset-y-0 right-0 flex items-center leading-none text-zinc-400 opacity-0 transition-opacity hover:text-gold-300 group-hover:opacity-100'
+              }
+            >
+              <Star className="h-3.5 w-3.5" fill={kind === 'fav' ? 'currentColor' : 'none'} />
+            </span>
+          )
+          return (
+            <li key={`${it.region}/${it.realm}/${it.name}`}>
+              <button
+                onClick={() => onSelect({ region: it.region, realm: it.realm, name: it.name })}
+                draggable={kind === 'recent'}
+                onDragStart={(e) => e.dataTransfer.setData('application/x-wowchecker-entry', JSON.stringify(it))}
+                className={`group flex w-full items-center gap-2 rounded-md px-3 py-1.5 text-left transition-colors ${
+                  active ? 'bg-gold-400/10' : 'hover:bg-white/[0.04]'
+                } ${listed ? 'bg-red-500/[0.06]' : ''}`}
+              >
+                {listed && (
+                  <span title="Blacklisted" className="shrink-0 text-red-400">
+                    <Ban className="h-3 w-3" strokeWidth={2.5} />
+                  </span>
+                )}
+                <span
+                  className="truncate text-[13px] font-medium"
+                  style={{ color: listed ? '#f87171' : it.className ? CLASS_COLORS[it.className] : '#d4d4d8' }}
+                >
+                  {it.displayName}
+                </span>
+                {kind === 'fav' ? (
+                  <>
+                    {/* favorites: the star IS the status — always visible, click removes */}
+                    <span className="ml-auto shrink-0 text-[10.5px] text-zinc-600 group-hover:text-zinc-500">
+                      {it.realmName}
+                    </span>
+                    {star}
+                  </>
+                ) : (
+                  /* recents: no reserved gutter — the star crossfades in OVER the
+                     realm name on hover instead of indenting it permanently */
+                  <span className="relative ml-auto shrink-0">
+                    <span className="text-[10.5px] text-zinc-600 transition-opacity group-hover:opacity-0">
+                      {it.realmName}
+                    </span>
+                    {star}
+                  </span>
+                )}
+              </button>
+            </li>
+          )
+        })}
+      </ul>
+    )
+  }
 
   return (
     <aside
@@ -312,6 +349,14 @@ export function Sidebar({
           <span className="text-zinc-400">-realm</span> to narrow (e.g. aa-ravencrest).
         </p>
       </div>
+      {/* LFG paste shortcut — its OWN strip, not part of the search box.
+          items-center + inline-flex badge keep text and badge on one axis. */}
+      <div className="flex items-center gap-2 border-b border-line px-4 py-2">
+        <kbd className="inline-flex items-center rounded bg-gold-400 px-1.5 py-[3px] font-display text-[9.5px] leading-none font-bold tracking-[0.08em] text-ink-900">
+          CTRL+V
+        </kbd>
+        <span className="text-[11px] leading-none text-zinc-500">paste a raider.io LFG export</span>
+      </div>
 
       {/* lists */}
       <div className="min-h-0 flex-1 overflow-y-auto px-1.5 py-3">
@@ -341,12 +386,12 @@ export function Sidebar({
           <h4 className="px-3 font-display text-[10px] font-semibold tracking-[0.2em] text-zinc-600 uppercase">
             Favorites
           </h4>
-          {entryList(favorites, 'Star a player (or drag a recent here) to pin them.', 'fav')}
+          {entryList(favorites, 'Star a player (or drag a recent here) to pin them.', 'fav', favsLoading)}
         </div>
         <h4 className="mt-4 px-3 font-display text-[10px] font-semibold tracking-[0.2em] text-zinc-600 uppercase">
           Recent
         </h4>
-        {entryList(recentsShown, favorites.length ? 'Non-favorite searches appear here.' : 'No searches yet.', 'recent')}
+        {entryList(recentsShown, favorites.length ? 'Non-favorite searches appear here.' : 'No searches yet.', 'recent', recentsLoading)}
       </div>
 
       {/* footer: version + changelog */}

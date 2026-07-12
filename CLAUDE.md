@@ -47,14 +47,106 @@ OP.GG-style WoW Mythic+ scouting desktop app. Electron 43 + React 19 + TS + Tail
 
 ## Session log (newest first)
 
+- **2026-07-12 (42)**: All 5 tasks cleared → 0.0.9, live-verified. KEY FACT
+  (corrects session 40's comment): CSS zoom does NOT divide viewport units —
+  h-screen under `:root{zoom:1.15}` rendered the shell 1174px tall in a
+  1021px window (bottom 15% cut off = the "can't scroll to bottom" bug).
+  Fix pattern: `--app-zoom` var + `.h-app`/`.h-app-dvh` =
+  calc(100vh/var(--app-zoom)) on the Electron/web shells; verified
+  mainBottom == innerHeight and last card fully visible at max scroll.
+  Hover v3: shadow gone, scale 1.025 + -translate-y-1 over 500ms expo-out.
+  Card header v3: chips top-left ↔ actions top-right, then spec icon + name
+  w/ "{abbrev} {class}" subtext. Guardian→Bear, Balance→Boomy. Profile name
+  nudged +2px (leading-none cap glyphs sit above box center; realm/icons
+  read low otherwise). 64 tests + typecheck green.
+- **2026-07-12 (41)**: Backlog triage only — 5 user tasks added to TASKS.md:
+  Compare can't scroll to the true bottom (suspect zoom vs scroller height);
+  card hover round 3 (DROP the shadow, make the scale visibly animate);
+  card header v3 (chips top-left + actions top-right in one row, then spec
+  icon + name with spec/class as subtext); Guardian abbrev → "Bear" + review
+  the rest against community terms; profile header realm+icons must center
+  on the name's midline. No app code changed.
+- **2026-07-12 (40)**: Polish round on 0.0.8 (8 fixes, all live-verified) +
+  one real bug hunt. THE BUG: group-by-role toggle flashed settled cards to
+  skeletons — NOT a remount (DOM node identity + character query survive);
+  WCL-ERRORED fightStats queries (retry:false, no data) get reset to
+  pending+fetching by the toggle's observer churn → settling flips true.
+  FIX: `retryOnMount: false` on fightStats/timeline/reports — errored WCL
+  queries stay settled; ↻/invalidation still heals them. Debug pattern that
+  cracked it: dev-only `window.__qc = queryClient` in main.tsx + CDP dumps of
+  q.state.status/fetchStatus before/after toggle ("ei"→"pf" = reset). Also:
+  WCL rate limit hit mid-test (even wcl:rateLimit 429'd); swapped .env to the
+  alternate WCL creds per user instruction — still limited ⇒ WCL throttles
+  per-IP on bursts, only time heals; server cache kept profiles usable.
+  UI fixes: tooltip-behind-content solved app-wide with
+  `.rise:has(.group\/help:hover){z-index:45}` (rise = stacking context, the
+  hovered container must outrank later siblings); hover shadow needs a LIGHT
+  component on this black bg (white glow + 300ms ease-out); Ctrl+V strip =
+  own bordered row; header region dropped + divider gaps equalized (-5px
+  cluster margin cancels icon-box padding); card meta = "TANK S1 Guard" (no
+  realm). 64 tests + typecheck green.
+- **2026-07-12 (39)**: Cleared all 11 backlog tasks (10 + README added
+  mid-session) → 0.0.8, live-verified. KEY DECISIONS: global 15% size-up =
+  `:root { zoom: 1.15 }` in main.css (CSS zoom scales px AND rem uniformly
+  like browser zoom, vh/dvh still viewport-true so h-screen never overflows;
+  a rem bump would've missed the arbitrary-px utilities) + Electron window
+  1700×1060/min 1265×800. Cache audit: keys already shared via useAnalysis —
+  fixed the real waste: per-query staleTimes now mirror server TTLs (char
+  30m, rio/reports 15m, timeline 30m, fightStats 24h) + gcTime 60m; verified
+  card→profile = instant, zero refetches. ↻ refresh switched invalidate→
+  resetQueries(playerId predicate) = real skeletons everywhere player-keyed
+  ("COMPUTING…" at 250ms, recovered ~1s; non-player keys untouched).
+  SPEC_ABBREV all 36 specs in shared/wow.ts (≤6 chars, tested); card meta =
+  "abbrev · realm" (class dropped — icon+color carry it) and chips/meta moved
+  to a full-width row UNDER the name (in-column they collided with controls
+  on stack cards). M+ third tile: specDef.colored → signature stat, healer →
+  none (grid-cols-3), else interrupts. Whole card clickable + hover scale
+  1.02/shadow; IconButton auto-stopPropagation when it has a handler.
+  Header: divider + uniform 26px action boxes; links get own divider. Gold
+  CTRL+V badge. README rewritten user-facing. GOTCHA: nav buttons are
+  CSS-uppercased — match textContent case-insensitively when driving via
+  CDP. New scratchpad hover.mjs (Input.dispatchMouseEvent) verifies :hover
+  styles headlessly. 64 tests + typecheck green.
+- **2026-07-12 (38)**: Backlog triage only — 10 user tasks added to TASKS.md:
+  global 15% UI size-up (Electron + web, px→rem), cross-view cache-reuse
+  audit (profile↔card must share fresh data), ↻ refresh = real skeleton
+  loading state, spec-name abbreviations on cards (full spec map), role-aware
+  headline cards (healers lose interrupts; Aug/Dev show their signature stat
+  instead), fully-clickable compare cards, card hover scale+shadow, bigger
+  grouped-view counts, Ctrl+V hint as gold badge (shorter text), profile
+  header redesign (exploratory — user has no exact spec). No app code changed.
+- **2026-07-12 (37)**: Cleared all 12 backlog tasks → 0.0.7, all live-verified.
+  KEY PATTERN: Compare renders BOTH modes into one flex container (grouped
+  headers are basis-full rows) so toggling group-by-role only reorders keyed
+  siblings — no remount, no refetch (proved via DOM node identity across the
+  flip; the skeletons users saw after toggling were actually the pre-existing
+  fightStats re-key bounce when rio lands after the timeline). Cards sort
+  best-first in both modes via shared/compareOrder.ts (stacks = units ranked
+  by member-average). LFG parser keeps premade parties (nested array ≥2 →
+  stacks map, ordinals offset across pastes); S{n} chips w/ cycling tones;
+  cross-role stacks split but share the chip. Spec icons: runtime-discovered
+  Blizzard spec index + media (channel blizzard:specIcon, 30d cache,
+  render.worldofwarcraft.com already in CSP). useAnalysis({lean:true}) on
+  cards skips only reports30 (banner-only feed) — audit found nothing else
+  cuttable without losing displayed stats. Card header: IconButton (24px
+  boxes, all icons h-3.5) kills the ban/✕ misalignment; blacklist badge → red
+  ban icon + border. Role-hued skeleton variants in main.css. Sidebar: rows
+  items-center; favorites star always-on, recents star crossfades OVER the
+  realm name (no reserved gutter); 3 skeleton rows while lists load (web
+  pop-in); Ctrl+V kbd hint under search. Group-by-role persists in
+  localStorage (NOT the DB — web DB is shared across visitors). GOTCHA:
+  multi-line JS through `shot.ts "$JS"` breaks (SyntaxError) — keep driving
+  expressions single-line; read eval results back via document.title + CDP
+  /json. 61 tests + typecheck green.
 - **2026-07-12 (36)**: Render persistence root-caused + backlog triage, no app
   code. DB wiped on deploy because the service is BLUEPRINT MANAGED — dashboard
   disk/env alone don't stick; render.yaml now carries plan:starter + disk
   (/var/data) + DATA_DIR envVar as source of truth (DEPLOY.md updated with the
   Shell verification steps). Verified via live /api/invoke favorites probe:
   wrote a test favorite, gone after user's deploy → DB was on ephemeral FS.
-  User must push + let Render sync, then re-run the favorite/restart test.
-  11 compare/UI tasks added to TASKS.md (toggle no-refetch + persistence,
+  After the user pushed the yaml, VERIFIED end to end: favorites survived a
+  service restart; test entry cleaned up. Persistence is done.
+  12 compare/UI tasks added to TASKS.md (toggle no-refetch + persistence,
   score sort when ungrouped, LFG premade stacks w/ avg-score ordering, lean
   card-fetch path, spec icons, card header rework, tinted skeletons, sidebar
   star redesign, Ctrl+V hint).

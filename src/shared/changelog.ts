@@ -13,6 +13,47 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.0.9',
+    date: '2026-07-12',
+    changes: [
+      'Compare scrolls all the way down again — the last card row is fully reachable.',
+      'Compare card headers reorganized: role and group tags top-left, action buttons top-right, then the spec icon with the name and a "spec + class" description under it.',
+      'Card hover reworked: no more shadow, just a clean visible lift.',
+      'Guardian druids are "Bear", Balance druids are "Boomy".',
+      'Profile header: the realm and action icons now sit on the true middle of the name.'
+    ]
+  },
+  {
+    version: '0.0.8',
+    date: '2026-07-12',
+    changes: [
+      'The whole app is 15% bigger — no more squinting at 1440p. The Electron window opens larger to match.',
+      'Refresh (↻) now visibly reloads: every section drops to its loading state while fresh data streams in, so there is never any doubt it is working.',
+      'Compare cards are fully clickable (anywhere on the card opens the profile) and lift smoothly on hover with a visible glow.',
+      'Switching "Group by role" no longer makes cards flash back to loading.',
+      'Spec names on cards are abbreviated (Aug, Dev, Ret, Resto, …) instead of being cut off mid-word.',
+      'Profile stat tiles are role-aware: healers no longer get an interrupts tile, and Augmentation/Devourer players see their signature stat (Ebon Might uptime / Stars per Meta) there instead.',
+      'Snappier navigation: profile and compare views share cached data properly, so revisiting a recently viewed player no longer refetches everything.',
+      'Player header cleaned up: action icons sit in a tidy aligned cluster with even spacing, external links got their own group, and the redundant region tag is gone.',
+      'Hover tooltips ("?") always appear on top of nearby content instead of sliding behind it.',
+      'Role group counts in Compare are actually readable now, and the Ctrl+V hint became a gold badge.'
+    ]
+  },
+  {
+    version: '0.0.7',
+    date: '2026-07-12',
+    changes: [
+      'Compare cards show a spec icon next to the name — two warlocks are finally tellable apart.',
+      'LFG pastes now keep premade groups together: players who queued as a party share a colored "stack" chip, stay side by side, and the group is ranked by its average recommendation.',
+      'Compare cards are always sorted best-first, with or without role grouping.',
+      'The "Group by role" switch no longer reloads any data (it just reorders), is always visible, and remembers its setting.',
+      'Card headers reworked: icons aligned, no more collisions between the role tag and the blacklist button on narrow cards.',
+      'Loading compare cards shimmer in the role\'s color instead of gray; role section headers are bigger.',
+      'Sidebar: favorites always show their star (recents reveal one on hover, in place of the realm name), lists show placeholders while loading instead of popping in, and a small Ctrl+V hint under the search explains LFG pastes.',
+      'Compare cards fetch slightly less data — the outage-banner check is profile-only now.'
+    ]
+  },
+  {
     version: '0.0.6',
     date: '2026-07-12',
     changes: [

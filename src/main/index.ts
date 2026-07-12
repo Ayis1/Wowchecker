@@ -9,11 +9,13 @@ import { registerIpc } from './ipc'
 if (!app.isPackaged) app.commandLine.appendSwitch('remote-debugging-port', '9222')
 
 function createWindow(): void {
+  // sized for the 1.15 global CSS zoom (main.css) — the old 1480×940 now
+  // shows 15% less content, so the defaults grew with it
   const win = new BrowserWindow({
-    width: 1480,
-    height: 940,
-    minWidth: 1100,
-    minHeight: 700,
+    width: 1700,
+    height: 1060,
+    minWidth: 1265,
+    minHeight: 800,
     show: false,
     autoHideMenuBar: true,
     backgroundColor: '#09090b',

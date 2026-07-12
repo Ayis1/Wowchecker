@@ -6,54 +6,136 @@ items to **Done** with a date, and note anything learned in CLAUDE.md's session 
 
 ## Backlog
 
-- [ ] Group-by-role toggle is purely visual: flipping it must NOT refetch or
-      reload any card data (today it triggers a full reload). Re-sort/regroup
-      the already-loaded cards only.
-- [ ] Sort compare cards by recommendation score even when the group-by-role
-      toggle is OFF (best first). Today they only get score-sorted when
-      grouping is on; off = add order.
-- [ ] LFG paste: surface premade groups. In the raider.io export, two or more
-      players sharing one nested array queued together as a stack — keep that
-      party structure through the parser (it currently flattens) and show it
-      on the cards (visual grouping/bracket or a "Stack of N" badge, linking
-      the members). When ordering, a group sorts by the AVERAGE of its
-      members' recommendation scores and its members stay adjacent.
-      Example with a stack: {"group":["1-Iari-ravencrest","1-Dfile-draenor"],"queue":["1-Dejr-ravencrest",["4-Ziarawrr-hyjal","2-Âmbr-hyjal"],"4-Стонподруг-howling-fjord","2-Reiher-blackmoore","1-Lunawh-tarren-mill","4-Quantosdruid-burning-legion","1-Icónion-thrall","1-Wazyrelzena-kazzak","2-Шамангус-gordunni","2-Lwna-tarren-mill"],"activity":486,"region":"eu"}
-      ["4-Ziarawrr-hyjal","2-Âmbr-hyjal"] is together and should be treated as such
-- [ ] Group-by-role toggle: always visible in Compare (today it only appears
-      once cards exist) and its on/off state persists across sessions
-      (settings storage).
-- [ ] Lean card-fetch path: audit exactly what a compare card displays and
-      add a card-specific request that fetches ONLY that — skip anything
-      expensive that only the full profile view needs. Trim the card's
-      content slightly if that unlocks a meaningfully cheaper fetch.
-- [ ] Spec icons on compare cards so same-class players are distinguishable
-      (e.g. two warlocks): find a reliable spec-icon URL source, add it to
-      the CSP img-src allowlist, graceful fallback when spec is unknown.
-- [ ] Compare card header layout rework: blacklist ⛔ and close ✕ icons are
-      misaligned, and the role tag + blacklist icon collide when space is
-      tight. Redesign the header so all controls have stable, aligned
-      positions with room at every card width — no overlap, no ugly cramming.
-- [ ] Compare card skeletons: tint them with the card's role color (same
-      gradient family as loaded cards) instead of the default grey skeleton
-      colors.
-- [ ] Role section headers (TANKS / HEALERS / DPS) in grouped view: larger
-      and better balanced — current size looks off.
-- [ ] Sidebar list polish: (a) the Recents/Favorites list-item icon is
-      vertically off-center — fix alignment; (b) the realm name is indented
-      to reserve space for a favorite star that only appears on hover —
-      redesign so nothing looks reserved/empty (e.g. star always visible at
-      low opacity, or star docked right) — pick something that looks
-      intentional.
-- [ ] Ctrl+V discoverability: a small, condensed hint near the search box
-      that pasting (show the actual keycommand, e.g. a ⌨ Ctrl+V chip)
-      imports raider.io LFG data as compare cards. Minimal space, always
-      legible.
-
 ## In progress
 
 ## Done
 
+- [x] 2026-07-12 — Compare scroll bug ROOT-CAUSED: CSS zoom does NOT divide
+      viewport units, so the h-screen shell rendered 1174px tall in a 1021px
+      window (measured via getBoundingClientRect) — the bottom 15% of the app
+      was simply below the window. Fix: `--app-zoom` var + `.h-app` /
+      `.h-app-dvh` classes (`calc(100vh / var(--app-zoom))`) replacing
+      h-screen / h-dvh on the shells. Verified: main bottom = window height
+      exactly, last card fully visible at max scroll.
+- [x] 2026-07-12 — Card hover round 3: shadow REMOVED; motion is the whole
+      affordance now — scale 1.025 + translate-y -4px over 500ms with an
+      expo-out curve, clearly animated both ways.
+- [x] 2026-07-12 — Card header v3: row 1 = role/stack chips top-left, action
+      icons top-right; row 2 = spec icon + name with "{abbrev spec}
+      {class}" subtext (Bear Druid, Aug Evoker); realm tooltip-only.
+      Verified live on the 11-card paste.
+- [x] 2026-07-12 — Abbrev pass: Guardian → "Bear", Balance → "Boomy"; rest
+      reviewed against community usage (Sin/Sub/Destro/UH/Veng/etc. kept).
+- [x] 2026-07-12 — Profile header optical centering: with leading-none the
+      26px cap glyphs sit ~2px above their box center, so row-centered realm/
+      icons read low — name nudged down 2px (translate-y) so its VISUAL
+      middle is the row middle. Verified on the live header.
+- [x] 2026-07-12 — Polish round on the 0.0.8 batch, all live-verified:
+      Ctrl+V strip is its OWN bordered row below the search box (badge and
+      text vertically centered); profile header drops the region and the
+      divider gaps are optically equal (cluster pulled -5px to cancel the
+      icon-box padding); compare cards drop the realm from the meta line
+      (tooltip keeps the full text); hover shadow gained a light component
+      (white glow — pure black shadow was invisible on the black page) and
+      the transition slowed to 300ms ease-out; HoverTip/HelpTip bubbles
+      always paint above later .rise siblings via
+      `.rise:has(.group\/help:hover) { z-index: 45 }` in main.css.
+- [x] 2026-07-12 — Group-by-role toggle no longer flashes cards into loading:
+      root cause was NOT a remount (DOM node identity survives) — WCL-errored
+      fightStats queries (retry:false) were reset to pending+fetching by the
+      toggle's observer churn, flipping `settling` true. Fixed with
+      `retryOnMount: false` on fightStats/timeline/reports: errored WCL
+      fetches stay settled and heal via ↻ or invalidation. Verified: toggle
+      twice with 8 errored queries → states unchanged, zero skeletons.
+      (Also: WCL was genuinely rate-limited during testing — swapped .env to
+      the alternate WCL creds per the user's instruction; throttle turned out
+      to be per-IP and cooled on its own.)
+- [x] 2026-07-12 — Global 15% size-up via `:root { zoom: 1.15 }` (scales every
+      px/rem value uniformly like browser zoom while vh/dvh still track the
+      real viewport — a rem-only bump would have left the many arbitrary-px
+      utilities small/inconsistent). Electron window grew to match (1700×1060
+      default, 1265×800 min). Verified live: profile, compare grid, sidebar,
+      changelog modal all clean at the new scale.
+- [x] 2026-07-12 — Cache-reuse audit + fixes: profile↔card queries already
+      shared keys (useAnalysis is the single source); the waste was renderer
+      staleTimes (5 min flat) far below the server TTLs, and gcTime (5 min)
+      dropping unmounted views' data. Now: character 30m, rio/keystone/
+      reports 15m, timeline 30m, fightStats 24h (server keeps 30d), global
+      gcTime 60m. Verified: card→profile opens instantly with zero refetches.
+- [x] 2026-07-12 — Refresh ↻ = real loading state: useRefreshCharacter now
+      RESETS player-keyed queries (resetQueries) instead of invalidating, so
+      header/tiles/table drop to skeletons ("COMPUTING…", "reading logs…")
+      and land as data returns. Non-player data (realms, zones, spec icons,
+      weights) lives under other keys and never resets. Verified live.
+- [x] 2026-07-12 — Spec abbreviations: SPEC_ABBREV map in shared/wow.ts covers
+      all 36 specs (≤6 chars, coverage-tested; unknown future specs fall back
+      to 4 letters). Card meta = "{abbrev} · {realm}" — class dropped (icon +
+      name color carry it); chips+meta moved to a full-width row under the
+      name so stack cards fit too. Zero truncation across 11 sample cards.
+- [x] 2026-07-12 — Role-aware headline tiles: third M+ tile is the signature
+      stat for colored specs (Aug → Ebon Might avg, Dev → Stars/Meta, parse-
+      colored), absent for healers (grid drops to 3 columns), Avg Interrupts
+      for everyone else. Verified on Fazo (Ebon Might 88%), Lwna (3 tiles),
+      Стонподруг (tank keeps interrupts).
+- [x] 2026-07-12 — Whole compare card clickable (opens profile) with hover
+      lift: scale 1.02 + soft shadow, 200ms both ways. IconButton stops
+      propagation when it has a handler; the QuickComment wrapper too.
+      Verified: clicking the stats area navigates; controls don't.
+- [x] 2026-07-12 — Grouped-view role counts: 15px semibold zinc-400 (was 11px
+      zinc-600) — clearly readable beside the section headers.
+- [x] 2026-07-12 — Ctrl+V hint = gold badge ("CTRL+V" on gold, dark text) on
+      its own border-separated row; text shortened to "paste a raider.io LFG
+      export".
+- [x] 2026-07-12 — Player header redesign: name/realm text group, thin
+      divider, then a uniform action cluster (star/ban/refresh as 16px icons
+      in 26px hover boxes); external links moved behind their own divider at
+      the end of the meta row instead of dangling after "last seen".
+- [x] 2026-07-12 — README rewritten to current state: what the app is, both
+      run modes (Electron + `npm run web`), Node ≥23 requirement, .env setup,
+      scripts table, feature list (LFG paste + stacks, role-aware scoring,
+      OCR import, changelog), honest data limitations, DEPLOY.md pointer.
+- [x] 2026-07-12 — Group-by-role toggle no longer reloads anything: both modes
+      render into ONE flex container (section headers are basis-full rows), so
+      toggling only reorders keyed siblings — verified via DOM node identity
+      surviving the flip with score intact. Toggle is always visible (even with
+      zero cards) and its state persists in localStorage (UI preference — the
+      shared web DB would leak it between visitors).
+- [x] 2026-07-12 — Compare cards sort best-recommendation-first in BOTH modes
+      (flat + grouped); unscored cards keep add order at the end. Shared logic
+      in src/shared/compareOrder.ts with 5 unit tests.
+- [x] 2026-07-12 — LFG premade stacks: parser keeps party structure (nested
+      arrays ≥2 valid players → shared 1-based ordinal in `stacks`), members
+      show a colored "S{n}" chip (Users icon, 4 cycling tones), stay adjacent,
+      and the stack sorts by the AVERAGE of its members' scores. In role view a
+      cross-role stack splits into its sections but keeps the shared chip.
+      Verified live with the sample paste (Ziarawrr+Âmbr S1 across Tanks/
+      Healers). Multiple pastes offset ordinals so stacks never merge.
+- [x] 2026-07-12 — Lean card-fetch path: useAnalysis gained a `lean` option
+      (used by compare cards) that skips the reports30 fetch — it only feeds
+      the wclDegraded banner, which cards don't show. Audit result: everything
+      else on a card earns its fetch (rio+timeline drive every stat; fightStats
+      carries the spec metric AND the deaths factor in one call), so no card
+      content needed trimming.
+- [x] 2026-07-12 — Spec icons on compare cards: Blizzard playable-spec index +
+      media API (IDs discovered at runtime, 30d server cache, new channel
+      blizzard:specIcon), render.worldofwarcraft.com already CSP-allowed.
+      Fallback: spec-initial tile when unknown, skeleton while resolving.
+- [x] 2026-07-12 — Card header rework: spec icon + truncating name/meta column
+      + uniform 24px IconButton controls (crown/comment/ban/close all h-3.5,
+      aligned); role + stack chips moved to the meta line; the big BLACKLISTED
+      badge replaced by the red ban icon + red card border — no collisions at
+      any width. Verified live incl. blacklist on/off.
+- [x] 2026-07-12 — Compare skeletons shimmer in the card's role hue
+      (.skeleton-tank/-healer/-dps in main.css) on top of the role tint.
+- [x] 2026-07-12 — Role section headers bigger: 16px bold with count, verified
+      in grouped view.
+- [x] 2026-07-12 — Sidebar polish: rows items-center (icons no longer sit low);
+      favorites show their gold star permanently (the star IS the status);
+      recents reveal the star on hover IN PLACE of the realm name (crossfade,
+      no reserved gutter); Favorites/Recents render 3 layout-true skeleton rows
+      while loading instead of flashing empty (web pop-in fix).
+- [x] 2026-07-12 — Ctrl+V hint under the sidebar search: kbd chips + one line
+      ("paste a raider.io LFG export → compare cards").
 - [x] 2026-07-12 — Abandoned-runs code UNDELETED as a work in progress, kept
       disabled behind `ABANDONED_RUNS_ENABLED` in src/shared/flags.ts (one
       flag flips fetch + ranking factor + slider + all UI back on): abandon.ts,

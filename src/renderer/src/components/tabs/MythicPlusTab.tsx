@@ -81,7 +81,7 @@ interface ScoutRow {
 }
 
 export function MythicPlusTab({ charKey }: { charKey: CharacterKey }): React.JSX.Element {
-  const { rio, timeline, abandon, keyRuns, wclDegraded, bestParseAvg, bestKeyFights, specDef, fightStats: fightStatsQuery } =
+  const { character, rio, timeline, abandon, keyRuns, wclDegraded, bestParseAvg, bestKeyFights, specDef, specMetric, fightStats: fightStatsQuery } =
     useAnalysis(charKey)
 
   // M+ timeline points grouped per dungeon for the scouting table join
@@ -167,6 +167,16 @@ export function MythicPlusTab({ charKey }: { charKey: CharacterKey }): React.JSX
   const weekly = p.weeklyHighestRuns.length
   const prevWeekly = p.previousWeeklyHighestRuns.length
 
+  // third headline tile is role/spec-aware: signature-stat specs (Aug/Dev)
+  // show that stat's average; healers show nothing (kicks aren't their job);
+  // everyone else keeps Avg Interrupts
+  const thirdTile: 'specMetric' | 'interrupts' | null = specDef.colored
+    ? 'specMetric'
+    : character.data?.role === 'healer'
+      ? null
+      : 'interrupts'
+  const tileCount = 3 + (thirdTile ? 1 : 0) + (ABANDONED_RUNS_ENABLED ? 1 : 0)
+
   const pct = (v: number): React.JSX.Element => (
     <span className="font-mono text-[14.5px] font-semibold" style={{ color: parseColorText(v) }}>
       {v >= 99.95 ? '100' : v.toFixed(0)}
@@ -205,7 +215,7 @@ export function MythicPlusTab({ charKey }: { charKey: CharacterKey }): React.JSX
       {/* headline stats — season score lives in the header, not repeated here */}
       <div
         className={`rise rise-1 grid grid-cols-2 gap-3 sm:grid-cols-3 ${
-          ABANDONED_RUNS_ENABLED ? 'lg:grid-cols-5' : 'lg:grid-cols-4'
+          tileCount >= 5 ? 'lg:grid-cols-5' : tileCount === 4 ? 'lg:grid-cols-4' : 'lg:grid-cols-3'
         }`}
       >
         <Stat
@@ -258,27 +268,52 @@ export function MythicPlusTab({ charKey }: { charKey: CharacterKey }): React.JSX
                 : 'needs logged peak keys'
           }
         />
-        <Stat
-          label="Avg Interrupts"
-          help="Average of the character's own interrupts in the best-parse log of each dungeon's peak key (WCL Interrupts tables). Kick counts vary a lot by spec — healers rarely hold interrupt duty."
-          value={
-            fightStatsQuery.isLoading ? (
-              <Skeleton className="h-6 w-12" />
-            ) : bestKeyFights ? (
-              bestKeyFights.avgInterrupts.toFixed(1)
-            ) : (
-              '—'
-            )
-          }
-          color={bestKeyFights && bestKeyFights.avgInterrupts >= 15 ? '#34d399' : undefined}
-          sub={
-            fightStatsQuery.isLoading
-              ? 'counting kicks…'
-              : bestKeyFights
-                ? `across ${bestKeyFights.fights} peak-key logs`
-                : 'needs logged peak keys'
-          }
-        />
+        {thirdTile === 'specMetric' && (
+          <Stat
+            label={specDef.header}
+            help={specDef.source}
+            value={
+              fightStatsQuery.isLoading ? (
+                <Skeleton className="h-6 w-12" />
+              ) : specMetric ? (
+                specMetric.display
+              ) : (
+                '—'
+              )
+            }
+            color={specMetric ? parseColorText(specMetric.normalized) : undefined}
+            sub={
+              fightStatsQuery.isLoading
+                ? 'reading logs…'
+                : specMetric
+                  ? `avg across ${specMetric.fights} peak-key logs`
+                  : 'needs logged peak keys'
+            }
+          />
+        )}
+        {thirdTile === 'interrupts' && (
+          <Stat
+            label="Avg Interrupts"
+            help="Average of the character's own interrupts in the best-parse log of each dungeon's peak key (WCL Interrupts tables). Kick counts vary a lot by spec — healers don't get this card at all."
+            value={
+              fightStatsQuery.isLoading ? (
+                <Skeleton className="h-6 w-12" />
+              ) : bestKeyFights ? (
+                bestKeyFights.avgInterrupts.toFixed(1)
+              ) : (
+                '—'
+              )
+            }
+            color={bestKeyFights && bestKeyFights.avgInterrupts >= 15 ? '#34d399' : undefined}
+            sub={
+              fightStatsQuery.isLoading
+                ? 'counting kicks…'
+                : bestKeyFights
+                  ? `across ${bestKeyFights.fights} peak-key logs`
+                  : 'needs logged peak keys'
+            }
+          />
+        )}
         {/* WIP feature, flag-disabled — see shared/flags.ts */}
         {ABANDONED_RUNS_ENABLED && (
           <Stat

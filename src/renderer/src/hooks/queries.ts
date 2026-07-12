@@ -31,32 +31,56 @@ export const useRealms = (region: Region) =>
     staleTime: 24 * 3600 * 1000
   })
 
+// Per-query staleTimes mirror the SERVER cache TTLs (cache/db.ts `cached`
+// keys): while the server would serve its cached row anyway, refetching from
+// the renderer is a pointless round trip — so don't. ↻ force-refresh bypasses
+// staleTime entirely (resetQueries refetches regardless), and the server-side
+// armor still guards upstream cost if these ever drift.
+
 export const useCharacter = (key: CharacterKey | null) =>
   useQuery({
     queryKey: ['character', key && playerId(key)],
     queryFn: () => api.getCharacter(key!),
-    enabled: !!key
+    enabled: !!key,
+    staleTime: 30 * 60 * 1000 // server TTL 1800s
   })
 
 export const useKeystoneProfile = (key: CharacterKey | null) =>
   useQuery({
     queryKey: ['mplusProfile', key && playerId(key)],
     queryFn: () => api.getKeystoneProfile(key!),
-    enabled: !!key
+    enabled: !!key,
+    staleTime: 15 * 60 * 1000 // server TTL 900s
   })
 
 export const useKeystoneSeason = (key: CharacterKey | null, seasonId: number | null | undefined) =>
   useQuery({
     queryKey: ['mplusSeason', key && playerId(key), seasonId],
     queryFn: () => api.getKeystoneSeason(key!, seasonId!),
-    enabled: !!key && seasonId != null
+    enabled: !!key && seasonId != null,
+    staleTime: 15 * 60 * 1000 // server TTL 900s
   })
 
 export const useRioProfile = (key: CharacterKey | null) =>
   useQuery({
     queryKey: ['rio', key && playerId(key)],
     queryFn: () => api.getRioProfile(key!),
-    enabled: !!key
+    enabled: !!key,
+    staleTime: 15 * 60 * 1000 // server TTL 900s
+  })
+
+/** Spec icon URL (render.worldofwarcraft.com) — shared per spec, cached 30d server-side. */
+export const useSpecIcon = (
+  region: Region | undefined,
+  className: string | null | undefined,
+  specName: string | null | undefined
+) =>
+  useQuery({
+    queryKey: ['specIcon', region, className, specName],
+    queryFn: () => api.getSpecIcon(region!, className!, specName!),
+    enabled: !!region && !!className && !!specName,
+    staleTime: 24 * 3600 * 1000,
+    retry: false
   })
 
 export const useCurrentZones = () =>
@@ -88,7 +112,9 @@ export const useParseTimeline = (
     queryKey: ['wclTimeline', key && playerId(key), zoneId, metric],
     queryFn: () => api.getParseTimeline(key!, zoneId!, metric!),
     enabled: !!key && zoneId != null && !!metric,
-    retry: false
+    staleTime: 30 * 60 * 1000, // server TTL 1800s (+ activity-based extension)
+    retry: false,
+    retryOnMount: false // errored WCL fetches stay settled (see useFightStats)
   })
 
 /** WIP abandoned-runs scan — never fetches while the flag is off. */
@@ -113,8 +139,12 @@ export const useFightStats = (
     ],
     queryFn: () => api.getFightStats(key!, fights!),
     enabled: !!key && !!fights && fights.length > 0,
-    staleTime: 3600 * 1000,
-    retry: false
+    staleTime: 24 * 3600 * 1000, // per-fight stats are immutable (server keeps 30d)
+    retry: false,
+    // an errored fetch (WCL under load) must STAY settled — without this,
+    // any observer churn (e.g. the group-by-role reorder) restarts the fetch
+    // with status 'pending', which flips settled cards back to skeletons
+    retryOnMount: false
   })
 
 export const useRecentReports = (key: CharacterKey | null) =>
@@ -122,7 +152,9 @@ export const useRecentReports = (key: CharacterKey | null) =>
     queryKey: ['wclReports', key && playerId(key)],
     queryFn: () => api.getRecentReports(key!),
     enabled: !!key,
-    retry: false
+    staleTime: 15 * 60 * 1000, // server TTL 900s
+    retry: false,
+    retryOnMount: false // errored WCL fetches stay settled (see useFightStats)
   })
 
 /**
@@ -142,8 +174,13 @@ export function useRefreshCharacter(key: CharacterKey | null) {
   })
   const refresh = useMutation({
     mutationFn: () => api.refreshCharacter(id!),
+    // RESET (not invalidate): invalidation refetches in the background while
+    // the old numbers stay up, which made ↻ look like it did nothing. Reset
+    // clears the data so every player-keyed section drops to its real
+    // skeleton state while refetching. Non-player data (realms, zones, spec
+    // icons, weights) has other query keys and never resets.
     onSuccess: () =>
-      qc.invalidateQueries({ predicate: (q) => id != null && q.queryKey.includes(id) })
+      qc.resetQueries({ predicate: (q) => id != null && q.queryKey.includes(id) })
   })
   useEffect(() => {
     if (!active || refresh.isPending || fetching > 0) return
@@ -178,7 +215,7 @@ export function useRecentSearches() {
     mutationFn: (entry: RecentSearch) => api.addRecentSearch(entry),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['recentSearches'] })
   })
-  return { recents: query.data ?? [], addRecent: add.mutate }
+  return { recents: query.data ?? [], addRecent: add.mutate, loading: query.isLoading }
 }
 
 export function useFavorites() {
@@ -188,7 +225,7 @@ export function useFavorites() {
     mutationFn: (entry: FavoritePlayer) => api.toggleFavorite(entry),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['favorites'] })
   })
-  return { favorites: query.data ?? [], toggleFavorite: toggle.mutate }
+  return { favorites: query.data ?? [], toggleFavorite: toggle.mutate, loading: query.isLoading }
 }
 
 /**

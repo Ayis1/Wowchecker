@@ -193,13 +193,17 @@ export function PlayerHeader({
           </div>
         )}
         <div>
-          {/* one vertically-centered row: name · realm · action icons — the old
-              items-baseline + translate hacks floated the icons above the text */}
-          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+          {/* name row: text group (name · copied · realm), then a divider and a
+              uniform action cluster — every icon 16px inside an equal 26px box,
+              so nothing floats at its own height anymore */}
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            {/* translate: with leading-none the cap glyphs sit ~2px above the
+                box center, so row-centered siblings read as "too low" — nudge
+                the name down so its VISUAL middle is the row's middle */}
             <h1
               onClick={copyName}
               title="Click to copy the character name"
-              className="selectable cursor-pointer font-display text-[26px] font-bold leading-none tracking-wide transition-opacity hover:opacity-85"
+              className="selectable translate-y-[2px] cursor-pointer font-display text-[26px] font-bold leading-none tracking-wide transition-opacity hover:opacity-85"
               style={{ color: classColor }}
             >
               {character.name}
@@ -209,72 +213,78 @@ export function PlayerHeader({
                 copied
               </span>
             )}
-            <span className="selectable text-[13px] text-zinc-500">
-              {character.realmName} · {charKey.region.toUpperCase()}
-            </span>
-            <button
-              onClick={() =>
-                toggleFavorite({
-                  ...charKey,
-                  displayName: character.name,
-                  realmName: character.realmName,
-                  className: character.className,
-                  addedAt: Date.now()
-                })
-              }
-              title={isFav ? 'Remove from favorites' : 'Add to favorites'}
-              className={`flex items-center leading-none transition-colors ${
-                isFav ? 'text-gold-400' : 'text-zinc-600 hover:text-zinc-400'
-              }`}
-            >
-              <Star className="h-[17px] w-[17px]" fill={isFav ? 'currentColor' : 'none'} />
-            </button>
-            <span className="relative">
+            {/* region dropped — realm alone says it */}
+            <span className="selectable text-[13px] text-zinc-500">{character.realmName}</span>
+            <span className="h-4 w-px bg-line-strong" aria-hidden />
+            {/* -ml-[5px]: the first icon box has ~5px inner padding before its
+                glyph — pull the cluster back so divider→glyph equals text→divider */}
+            <div className="-ml-[5px] flex items-center">
               <button
-                onClick={(e) => {
-                  if (e.shiftKey) {
-                    setQuickComment(true)
-                    return
-                  }
-                  toggleBlacklisted({
+                onClick={() =>
+                  toggleFavorite({
                     ...charKey,
                     displayName: character.name,
                     realmName: character.realmName,
                     className: character.className,
                     addedAt: Date.now()
                   })
-                }}
-                title={`${listed ? 'Remove from blacklist' : 'Blacklist this player'} · shift+click to comment`}
-                className={`flex items-center leading-none transition-colors ${
-                  listed ? 'text-red-400' : 'text-zinc-600 hover:text-red-400/70'
+                }
+                title={isFav ? 'Remove from favorites' : 'Add to favorites'}
+                className={`flex h-[26px] w-[26px] items-center justify-center rounded-md leading-none transition-colors hover:bg-white/[0.05] ${
+                  isFav ? 'text-gold-400' : 'text-zinc-600 hover:text-zinc-300'
                 }`}
               >
-                <Ban className="h-[15px] w-[15px]" strokeWidth={2.25} />
+                <Star className="h-4 w-4" fill={isFav ? 'currentColor' : 'none'} />
               </button>
-              {quickComment && (
-                <QuickComment
-                  playerId={playerId(charKey)}
-                  playerName={character.name}
-                  onClose={() => setQuickComment(false)}
-                />
-              )}
-            </span>
-            <button
-              onClick={refresh}
-              disabled={refreshing}
-              title="Refresh character data — refetches every source, bypassing the cache"
-              className={`flex items-center leading-none transition-colors ${
-                refreshing ? 'cursor-default text-gold-400' : 'text-zinc-600 hover:text-gold-300'
-              }`}
-            >
-              <RotateCw className={`h-[15px] w-[15px] ${refreshing ? 'animate-spin' : ''}`} />
-            </button>
+              <span className="relative">
+                <button
+                  onClick={(e) => {
+                    if (e.shiftKey) {
+                      setQuickComment(true)
+                      return
+                    }
+                    toggleBlacklisted({
+                      ...charKey,
+                      displayName: character.name,
+                      realmName: character.realmName,
+                      className: character.className,
+                      addedAt: Date.now()
+                    })
+                  }}
+                  title={`${listed ? 'Remove from blacklist' : 'Blacklist this player'} · shift+click to comment`}
+                  className={`flex h-[26px] w-[26px] items-center justify-center rounded-md leading-none transition-colors hover:bg-white/[0.05] ${
+                    listed ? 'text-red-400' : 'text-zinc-600 hover:text-red-400/70'
+                  }`}
+                >
+                  <Ban className="h-4 w-4" strokeWidth={2.25} />
+                </button>
+                {quickComment && (
+                  <QuickComment
+                    playerId={playerId(charKey)}
+                    playerName={character.name}
+                    onClose={() => setQuickComment(false)}
+                  />
+                )}
+              </span>
+              <button
+                onClick={refresh}
+                disabled={refreshing}
+                title="Refresh character data — refetches every source, bypassing the cache"
+                className={`flex h-[26px] w-[26px] items-center justify-center rounded-md leading-none transition-colors hover:bg-white/[0.05] ${
+                  refreshing ? 'cursor-default text-gold-400' : 'text-zinc-600 hover:text-gold-300'
+                }`}
+              >
+                <RotateCw className={`h-4 w-4 ${refreshing ? 'animate-spin' : ''}`} />
+              </button>
+            </div>
             {listed && (
               <span className="rounded border border-red-500/40 bg-red-500/10 px-1.5 py-px font-display text-[9.5px] font-bold tracking-[0.14em] text-red-400 uppercase">
                 Blacklisted
               </span>
             )}
           </div>
+          {/* meta row: identity facts, then a divider and the external links as
+              their own trailing group (they used to dangle after "last seen") */}
           <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[12.5px] text-zinc-400">
             <span style={{ color: classColor }} className="font-medium">
               {character.activeSpec} {character.className}
@@ -290,7 +300,8 @@ export function PlayerHeader({
             <span className="text-zinc-600">
               last seen {fmtRelative(character.lastLoginTimestamp)}
             </span>
-            <span className="ml-1 flex items-center gap-1">
+            <span className="mx-0.5 h-3.5 w-px bg-line-strong" aria-hidden />
+            <span className="flex items-center gap-1.5">
               {externalLinks(charKey).map((l) => (
                 <LinkIcon key={l.label} link={l} />
               ))}

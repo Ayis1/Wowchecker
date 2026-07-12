@@ -36,7 +36,19 @@ export function roleMetrics(role: string | null | undefined): {
  * All underlying queries are cached/deduped by TanStack Query, so multiple
  * components can call this freely.
  */
-export function useAnalysis(charKey: CharacterKey | null) {
+export function useAnalysis(
+  charKey: CharacterKey | null,
+  opts: {
+    /**
+     * Compare-card mode: fetch ONLY what a card displays. Skips the reports30
+     * list (it feeds nothing but the wclDegraded banner, which cards don't
+     * show). Everything else on a card earns its fetch: rio + timeline drive
+     * every stat, and fightStats carries both the spec metric AND the deaths
+     * ranking factor in one call. wclDegraded is always false in lean mode.
+     */
+    lean?: boolean
+  } = {}
+) {
   const character = useCharacter(charKey)
   const rio = useRioProfile(charKey)
   const zones = useCurrentZones()
@@ -52,8 +64,9 @@ export function useAnalysis(charKey: CharacterKey | null) {
     metrics.mplus
   )
   // cheap reports30 list (shared with the WCL tab) — feeds the outage
-  // detection below, deliberately NOT the expensive per-report key-run scan
-  const reports = useRecentReports(character.data ? charKey : null)
+  // detection below, deliberately NOT the expensive per-report key-run scan.
+  // Lean (compare-card) mode skips it entirely — cards don't show the banner.
+  const reports = useRecentReports(!opts.lean && character.data ? charKey : null)
   // WIP abandoned-runs scan: the hook is flag-gated and never fetches while
   // ABANDONED_RUNS_ENABLED is off (data stays undefined, abandon stays null)
   const keyRuns = useKeyRuns(character.data ? charKey : null)

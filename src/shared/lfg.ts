@@ -10,13 +10,20 @@ import type { CharacterKey, Region } from './types'
  *
  * Entries are "{count}-{Name}-{realm-slug}". WoW character names never contain
  * a dash, but realm slugs do ("tarren-mill") — so split on the FIRST two
- * dashes only. Nested arrays are premade parties; they flatten into the same
- * list. Players are deduped by realm+name. Only `queue` entries become cards —
- * `group` members are the paster's own party.
+ * dashes only. Players are deduped by realm+name. Only `queue` entries become
+ * cards — `group` members are the paster's own party.
+ *
+ * Nested arrays are premade parties ("stacks"): those players queued together
+ * and can only be invited together. `stacks` maps each such player's id
+ * (region/realm/name) to a 1-based stack ordinal so the UI can show who
+ * belongs with whom. Arrays that parse down to a single valid player carry no
+ * stack (a solo player is not a premade).
  */
 const REGIONS: Region[] = ['eu', 'us', 'kr', 'tw']
 
 const ENTRY_RE = /^(\d+)-([^-]+)-([a-z0-9-]+)$/i
+
+export const lfgPlayerId = (k: CharacterKey): string => `${k.region}/${k.realm}/${k.name}`
 
 function parseEntry(raw: unknown, region: Region, out: CharacterKey[]): void {
   if (Array.isArray(raw)) {
@@ -29,7 +36,14 @@ function parseEntry(raw: unknown, region: Region, out: CharacterKey[]): void {
   out.push({ region, realm: m[3].toLowerCase(), name: m[2].toLowerCase() })
 }
 
-export function parseLfgExport(text: string): { players: CharacterKey[]; region: Region } | null {
+export interface LfgExport {
+  players: CharacterKey[]
+  region: Region
+  /** playerId → 1-based premade ordinal (only players who queued as a party) */
+  stacks: Record<string, number>
+}
+
+export function parseLfgExport(text: string): LfgExport | null {
   let json: unknown
   try {
     json = JSON.parse(text)
@@ -44,8 +58,20 @@ export function parseLfgExport(text: string): { players: CharacterKey[]; region:
   // ONLY the queue: `group` members are already in the party — no need to
   // scout your own teammates on every paste
   const all: CharacterKey[] = []
+  const stacks: Record<string, number> = {}
+  let nextStack = 1
   for (const entry of Array.isArray(j.queue) ? j.queue : []) {
-    parseEntry(entry, region, all)
+    if (Array.isArray(entry)) {
+      const party: CharacterKey[] = []
+      parseEntry(entry, region, party)
+      if (party.length >= 2) {
+        const ord = nextStack++
+        for (const p of party) stacks[lfgPlayerId(p)] = ord
+      }
+      all.push(...party)
+    } else {
+      parseEntry(entry, region, all)
+    }
   }
 
   const seen = new Set<string>()
@@ -55,5 +81,5 @@ export function parseLfgExport(text: string): { players: CharacterKey[]; region:
     seen.add(id)
     return true
   })
-  return players.length ? { players, region } : null
+  return players.length ? { players, region, stacks } : null
 }

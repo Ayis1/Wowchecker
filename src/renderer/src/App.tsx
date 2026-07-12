@@ -62,6 +62,8 @@ export default function App(): React.JSX.Element {
   const [compareKeys, setCompareKeys] = useState<CharacterKey[]>([])
   // applicant names imported without a resolvable realm — Compare shows them as placeholder cards
   const [comparePending, setComparePending] = useState<string[]>([])
+  // playerId → premade ordinal: players who queued together in an LFG paste
+  const [compareStacks, setCompareStacks] = useState<Record<string, number>>({})
 
   useEffect(() => {
     const onHash = (): void => {
@@ -95,6 +97,14 @@ export default function App(): React.JSX.Element {
       setCompareKeys((prev) => {
         const seen = new Set(prev.map((k) => `${k.region}/${k.realm}/${k.name}`))
         return [...prev, ...res.players.filter((p) => !seen.has(`${p.region}/${p.realm}/${p.name}`))]
+      })
+      // merge premade groups; offset ordinals so stacks from an earlier paste
+      // never collide with this one's
+      setCompareStacks((prev) => {
+        const offset = Math.max(0, ...Object.values(prev))
+        const merged = { ...prev }
+        for (const [id, ord] of Object.entries(res.stacks)) merged[id] = ord + offset
+        return merged
       })
       setComparePending([])
       setMode('compare')
@@ -169,7 +179,7 @@ export default function App(): React.JSX.Element {
       className={`relative flex bg-ink-950 ${
         isWeb
           ? 'mx-auto h-full max-w-[1720px] overflow-hidden rounded-xl border border-line shadow-[0_24px_90px_rgba(0,0,0,0.65)]'
-          : 'h-screen'
+          : 'h-app' /* h-screen would render 15% taller than the window under the global zoom */
       }`}
     >
       <Sidebar
@@ -203,6 +213,8 @@ export default function App(): React.JSX.Element {
             setKeys={setCompareKeys}
             pending={comparePending}
             setPending={setComparePending}
+            stacks={compareStacks}
+            setStacks={setCompareStacks}
             importing={lfgBusy}
             onOpenProfile={select}
           />
@@ -213,6 +225,7 @@ export default function App(): React.JSX.Element {
             onCompare={(keys, pending) => {
               setCompareKeys(keys)
               setComparePending(pending)
+              setCompareStacks({}) // OCR imports carry no premade info
               setMode('compare')
             }}
           />
@@ -295,7 +308,7 @@ export default function App(): React.JSX.Element {
   )
 
   return isWeb ? (
-    <div className="h-dvh overflow-hidden bg-black px-3 py-4 sm:px-6 sm:py-6">{shell}</div>
+    <div className="h-app-dvh overflow-hidden bg-black px-3 py-4 sm:px-6 sm:py-6">{shell}</div>
   ) : (
     shell
   )

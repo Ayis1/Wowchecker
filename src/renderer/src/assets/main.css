@@ -29,6 +29,22 @@
 
 :root {
   color-scheme: dark;
+  /* Global 15% size-up (user request: app reads too small at 1440p).
+     CSS zoom scales EVERYTHING uniformly — including the many arbitrary px
+     utilities. GOTCHA: viewport units are NOT divided by zoom, so a plain
+     100vh element inside the zoomed root renders 15% TALLER than the window
+     and the app bottom gets cut off — every full-height shell must use
+     .h-app / .h-app-dvh below instead of h-screen / h-dvh. */
+  --app-zoom: 1.15;
+  zoom: var(--app-zoom);
+}
+
+/* full-viewport shell heights, corrected for the global zoom */
+.h-app {
+  height: calc(100vh / var(--app-zoom));
+}
+.h-app-dvh {
+  height: calc(100dvh / var(--app-zoom));
 }
 
 /* Tailwind v4 dropped the default pointer on buttons — every clickable
@@ -113,6 +129,14 @@ textarea {
 .rise {
   animation: rise-in 0.45s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
+/* rise's transform makes each container a stacking context, so a z-50
+   tooltip inside one paints BELOW later .rise siblings no matter its
+   z-index. While a help/hover tip is hovered, elevate its whole rise
+   container above the siblings — tooltips always win when open. */
+.rise:has(.group\/help:hover) {
+  position: relative;
+  z-index: 45;
+}
 .rise-1 { animation-delay: 0.04s; }
 .rise-2 { animation-delay: 0.1s; }
 .rise-3 { animation-delay: 0.16s; }
@@ -158,4 +182,18 @@ textarea {
   background: linear-gradient(90deg, #17171c 25%, #1f1f26 50%, #17171c 75%);
   background-size: 200% 100%;
   animation: shimmer 1.6s linear infinite;
+}
+/* role-hued shimmer for compare-card skeletons — same hue family as the
+   card's role tint so a loading tank card already reads "tank" */
+.skeleton-tank {
+  background: linear-gradient(90deg, #151d26 25%, #1d2a38 50%, #151d26 75%);
+  background-size: 200% 100%;
+}
+.skeleton-healer {
+  background: linear-gradient(90deg, #14211b 25%, #1c2f26 50%, #14211b 75%);
+  background-size: 200% 100%;
+}
+.skeleton-dps {
+  background: linear-gradient(90deg, #251717 25%, #34201f 50%, #251717 75%);
+  background-size: 200% 100%;
 }

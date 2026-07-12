@@ -137,6 +137,65 @@ export async function getCharacter(key: CharacterKey): Promise<CharacterSummary>
   })
 }
 
+// ---------- spec icons ----------
+
+interface SpecIndexResponse {
+  character_specializations?: { id: number; name: string }[]
+}
+interface SpecDetailResponse {
+  playable_class?: { name: string }
+}
+
+/**
+ * Icon URL for a spec (render.worldofwarcraft.com, already CSP-allowed).
+ * Spec IDs are discovered at runtime from the static index — never hardcoded,
+ * so brand-new specs work as soon as Blizzard lists them. Names like "Frost"
+ * exist on two classes; ambiguity is resolved via the spec detail's class.
+ */
+export async function getSpecIcon(
+  region: Region,
+  className: string,
+  specName: string
+): Promise<string | null> {
+  const index = await getStore().cached(`blizzard:specIndex:${region}`, 2_592_000, async () => {
+    const data = await api<SpecIndexResponse>(
+      region,
+      '/data/wow/playable-specialization/index',
+      'static',
+      'Specialization index'
+    )
+    return data.character_specializations ?? []
+  })
+  const candidates = index.filter((s) => s.name.toLowerCase() === specName.toLowerCase())
+  if (candidates.length === 0) return null // unknown spec — not cached, heals on next index refresh
+  let specId = candidates[0].id
+  if (candidates.length > 1) {
+    for (const c of candidates) {
+      const detail = await getStore().cached(`blizzard:specDetail:${c.id}`, 2_592_000, () =>
+        api<SpecDetailResponse>(
+          region,
+          `/data/wow/playable-specialization/${c.id}`,
+          'static',
+          `Specialization ${c.id}`
+        )
+      )
+      if (detail.playable_class?.name.toLowerCase() === className.toLowerCase()) {
+        specId = c.id
+        break
+      }
+    }
+  }
+  return getStore().cached(`blizzard:specMedia:${specId}`, 2_592_000, async () => {
+    const media = await api<MediaResponse>(
+      region,
+      `/data/wow/media/playable-specialization/${specId}`,
+      'static',
+      `Spec media ${specId}`
+    )
+    return media.assets?.find((a) => a.key === 'icon')?.value ?? null
+  })
+}
+
 // ---------- mythic keystone ----------
 
 interface KeystoneProfileResponse {

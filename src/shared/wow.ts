@@ -59,6 +59,70 @@ export function specToRole(spec: string | null, className: string | null): Role 
   return 'dps'
 }
 
+/**
+ * Community short forms for every spec — compare cards use these so the
+ * "Spec Class · Realm" line never truncates. Ambiguous same-name specs
+ * (Frost, Holy, Protection, Restoration) share one abbreviation; the class
+ * name beside it disambiguates. Unknown future specs fall back to the first
+ * 4 letters, so nothing ever overflows.
+ */
+const SPEC_ABBREV: Record<string, string> = {
+  // Death Knight
+  blood: 'Blood',
+  unholy: 'UH',
+  // Demon Hunter
+  havoc: 'Havoc',
+  vengeance: 'Veng',
+  devourer: 'Dev',
+  // Druid
+  balance: 'Boomy',
+  feral: 'Feral',
+  guardian: 'Bear',
+  // Evoker
+  devastation: 'Deva',
+  preservation: 'Pres',
+  augmentation: 'Aug',
+  // Hunter
+  'beast mastery': 'BM',
+  marksmanship: 'MM',
+  survival: 'Surv',
+  // Mage
+  arcane: 'Arcane',
+  fire: 'Fire',
+  frost: 'Frost', // Mage + DK
+  // Monk
+  brewmaster: 'Brew',
+  mistweaver: 'MW',
+  windwalker: 'WW',
+  // Paladin
+  retribution: 'Ret',
+  protection: 'Prot', // Paladin + Warrior
+  holy: 'Holy', // Paladin + Priest
+  // Priest
+  discipline: 'Disc',
+  shadow: 'Shadow',
+  // Rogue
+  assassination: 'Sin',
+  outlaw: 'Outlaw',
+  subtlety: 'Sub',
+  // Shaman
+  elemental: 'Ele',
+  enhancement: 'Enh',
+  restoration: 'Resto', // Shaman + Druid
+  // Warlock
+  affliction: 'Affli',
+  demonology: 'Demo',
+  destruction: 'Destro',
+  // Warrior
+  arms: 'Arms',
+  fury: 'Fury'
+}
+
+export function specAbbrev(spec: string | null | undefined): string | null {
+  if (!spec) return null
+  return SPEC_ABBREV[spec.toLowerCase()] ?? (spec.length > 6 ? spec.slice(0, 4) : spec)
+}
+
 /** Score → raider.io-style tier color for M+ ratings. */
 export function scoreColor(score: number): string {
   if (score >= 3500) return '#ff8000' // legendary

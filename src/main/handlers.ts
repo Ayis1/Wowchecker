@@ -66,6 +66,9 @@ export const channelHandlers: Record<string, ChannelHandler> = {
   'mplus:season': h('blizzard', (key: CharacterKey, seasonId: number) =>
     blizzard.getKeystoneSeason(key, seasonId)
   ),
+  'blizzard:specIcon': h('blizzard', (region: Region, className: string, specName: string) =>
+    blizzard.getSpecIcon(region, className, specName)
+  ),
 
   // Raider.IO
   'rio:profile': h('raiderio', (key: CharacterKey) => rio.getRioProfile(key)),

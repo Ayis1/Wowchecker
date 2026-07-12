@@ -66,6 +66,8 @@ export const api = {
   getKeystoneSeason: (key: CharacterKey, seasonId: number) =>
     call<KeystoneSeasonDetails>('mplus:season', key, seasonId),
   getRioProfile: (key: CharacterKey) => call<RioProfile>('rio:profile', key),
+  getSpecIcon: (region: Region, className: string, specName: string) =>
+    call<string | null>('blizzard:specIcon', region, className, specName),
   searchCharacters: (term: string, region?: Region) =>
     call<import('@shared/types').CharSearchResult[]>('rio:search', term, region),
   getCurrentZones: () => call<{ mplus: WclZone | null; raid: WclZone | null }>('wcl:currentZones'),

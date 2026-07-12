@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Ban, Crown, Loader2, MessageSquare, X } from 'lucide-react'
+import { Ban, Crown, Loader2, MessageSquare, Users, X } from 'lucide-react'
 import { useQuery } from '@tanstack/react-query'
 import type { CharacterKey } from '@shared/types'
 import { ABANDONED_RUNS_ENABLED } from '@shared/flags'
-import { CLASS_COLORS, parseColorText, scoreColor } from '@shared/wow'
+import { orderCompareKeys } from '@shared/compareOrder'
+import { CLASS_COLORS, parseColorText, scoreColor, specAbbrev } from '@shared/wow'
 import { api } from '../api'
 import { fmtPct, fmtRelative } from '../format'
 import {
@@ -12,7 +13,8 @@ import {
   useCommentedIds,
   useRealms,
   useRecentSearches,
-  useRegion
+  useRegion,
+  useSpecIcon
 } from '../hooks/queries'
 import { useAnalysis } from '../hooks/useAnalysis'
 import { matchRealmSlug } from '../realmMatch'
@@ -32,6 +34,9 @@ const ROLE_TINT: Record<string, string> = {
   dps: 'bg-gradient-to-b from-red-400/[0.10] via-red-400/[0.04] to-transparent'
 }
 const roleTint = (role: string | null | undefined): string => (role && ROLE_TINT[role]) || ''
+// role-hued shimmer for skeleton bars (defined in main.css) — matches the card tint
+const skelTone = (role: string | null | undefined): string =>
+  role && role in ROLE_TINT ? ` skeleton-${role}` : ''
 
 function RoleChip({ role }: { role: string }): React.JSX.Element {
   return (
@@ -49,15 +54,105 @@ function RoleChip({ role }: { role: string }): React.JSX.Element {
   )
 }
 
+// premade chips cycle tones so two stacks in one paste stay distinguishable
+const STACK_TONES = [
+  'border-violet-400/40 bg-violet-400/10 text-violet-300',
+  'border-amber-400/40 bg-amber-400/10 text-amber-300',
+  'border-cyan-400/40 bg-cyan-400/10 text-cyan-300',
+  'border-fuchsia-400/40 bg-fuchsia-400/10 text-fuchsia-300'
+]
+function StackChip({ n }: { n: number }): React.JSX.Element {
+  return (
+    <span
+      title={`Queued as a premade group — these players can only be invited together (stack ${n})`}
+      className={`inline-flex shrink-0 items-center gap-1 rounded border px-1 py-px font-mono text-[9px] font-semibold uppercase ${
+        STACK_TONES[(n - 1) % STACK_TONES.length]
+      }`}
+    >
+      <Users className="h-2.5 w-2.5" strokeWidth={2.5} />
+      S{n}
+    </span>
+  )
+}
+
+/** Spec icon with graceful fallback: skeleton while resolving, spec initial when unknown. */
+function SpecIcon({
+  charKey,
+  className,
+  specName,
+  role
+}: {
+  charKey: CharacterKey
+  className: string | null
+  specName: string | null
+  role: string | null | undefined
+}): React.JSX.Element {
+  const icon = useSpecIcon(charKey.region, className, specName)
+  if (icon.isLoading) return <Skeleton className={`h-8 w-8 shrink-0${skelTone(role)}`} />
+  if (icon.data)
+    return (
+      <img
+        src={icon.data}
+        alt={specName ?? ''}
+        title={specName && className ? `${specName} ${className}` : undefined}
+        className="h-8 w-8 shrink-0 rounded-md border border-line-strong"
+      />
+    )
+  return (
+    <div
+      title={specName ?? undefined}
+      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-line-strong bg-ink-800 font-display text-[13px] font-bold text-zinc-500"
+    >
+      {(specName ?? '?').slice(0, 1)}
+    </div>
+  )
+}
+
+/**
+ * Uniform 24px hit box so every header control icon lines up on one axis.
+ * Stops propagation when it has a handler — the whole card is clickable, and
+ * a control click must not ALSO open the profile.
+ */
+function IconButton({
+  onClick,
+  title,
+  className = '',
+  children
+}: {
+  onClick?: (e: React.MouseEvent) => void
+  title?: string
+  className?: string
+  children: React.ReactNode
+}): React.JSX.Element {
+  return (
+    <button
+      onClick={
+        onClick &&
+        ((e) => {
+          e.stopPropagation()
+          onClick(e)
+        })
+      }
+      title={title}
+      className={`flex h-6 w-6 items-center justify-center leading-none ${className}`}
+    >
+      {children}
+    </button>
+  )
+}
+
 function CompareColumn({
   charKey,
   rank,
+  stack,
   onRemove,
   onOpen,
   onOpenComments
 }: {
   charKey: CharacterKey
   rank: number | null
+  /** premade ordinal from the LFG paste — null for solo applicants */
+  stack: number | null
   onRemove: () => void
   onOpen: () => void
   onOpenComments: () => void
@@ -74,44 +169,82 @@ function CompareColumn({
     specDef,
     specMetric,
     settling
-  } = useAnalysis(charKey)
+  } = useAnalysis(charKey, { lean: true })
   const { toggleBlacklisted, isListed } = useBlacklist()
   const { hasComments } = useCommentedIds()
   const [quickComment, setQuickComment] = useState(false)
   const listed = isListed(charKey)
 
+  // shared header: spec icon + truncating name row + fixed-size control column.
+  // Name and meta truncate so long names can never collide with the controls.
+  // No inner open-button — the WHOLE card is clickable (see the root div).
+  // header v3: chips top-left ↔ actions top-right on ONE row, then
+  // spec icon + name with "Spec Class" as the subtext line
+  const header = (c: NonNullable<typeof character.data>, controls: React.ReactNode) => (
+    <div>
+      <div className="flex min-h-6 items-center gap-1.5">
+        {c.role && <RoleChip role={c.role} />}
+        {stack != null && <StackChip n={stack} />}
+        {controls && (
+          <div className="-mr-1.5 ml-auto flex shrink-0 items-center">{controls}</div>
+        )}
+      </div>
+      <div
+        className="mt-2 flex items-center gap-2.5"
+        title={`${c.activeSpec} ${c.className} · ${c.realmName}`}
+      >
+        <SpecIcon
+          charKey={charKey}
+          className={c.className}
+          specName={c.activeSpec}
+          role={c.role}
+        />
+        <div className="min-w-0 flex-1 text-left">
+          <div
+            className="truncate font-display text-lg font-bold leading-tight"
+            style={{ color: CLASS_COLORS[c.className] ?? '#d4d4d8' }}
+          >
+            {c.name}
+          </div>
+          {/* abbreviated spec + class as description (Bear Druid, Aug Evoker);
+              realm lives in the tooltip only */}
+          <div className="truncate text-[11px] leading-tight text-zinc-500">
+            {specAbbrev(c.activeSpec)} {c.className}
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+
+  // whole-card click affordance: no shadow (looked bad on the black bg) —
+  // the motion IS the affordance, so it's slow enough to actually see
+  const cardInteractive =
+    'cursor-pointer transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] hover:scale-[1.025] hover:-translate-y-1'
+
   // the recommendation number keeps moving while sources stream in — hold the
   // card back until everything settled instead of showing a fluctuating score.
-  // The skeleton mirrors the loaded card: header, hero number, stats list.
+  // The skeleton mirrors the loaded card, bars shimmering in the role's hue.
   if (character.isLoading || settling) {
     const c = character.data
+    const tone = skelTone(c?.role)
     return (
       <div
-        className={`w-64 shrink-0 rounded-lg border border-line bg-ink-850 p-4 ${roleTint(c?.role)}`}
+        onClick={onOpen}
+        className={`w-64 shrink-0 rounded-lg border border-line bg-ink-850 p-4 ${roleTint(c?.role)} ${cardInteractive}`}
       >
         {c ? (
-          <>
-            <div className="flex items-center gap-1.5">
-              <span
-                className="font-display text-lg font-bold leading-tight"
-                style={{ color: CLASS_COLORS[c.className] ?? '#d4d4d8' }}
-              >
-                {c.name}
-              </span>
-              {c.role && <RoleChip role={c.role} />}
-            </div>
-            <div className="text-[11px] text-zinc-500">
-              {c.activeSpec} {c.className} · {c.realmName}
-            </div>
-          </>
+          header(c, null)
         ) : (
-          <>
-            <Skeleton className="h-6 w-32" />
-            <Skeleton className="mt-1.5 h-3 w-40" />
-          </>
+          <div className="flex items-start gap-2.5">
+            <Skeleton className={`h-8 w-8 shrink-0${tone}`} />
+            <div className="min-w-0 flex-1">
+              <Skeleton className={`h-5 w-32${tone}`} />
+              <Skeleton className={`mt-1.5 h-3 w-36${tone}`} />
+            </div>
+          </div>
         )}
         <div className="mt-3 flex items-end justify-between gap-1.5">
-          <Skeleton className="h-10 w-16" />
+          <Skeleton className={`h-10 w-16${tone}`} />
           <span className="pb-1 text-[10px] tracking-wide text-zinc-600 uppercase">
             recommendation
           </span>
@@ -119,8 +252,8 @@ function CompareColumn({
         <div className="mt-3 space-y-2 border-t border-line pt-2.5">
           {Array.from({ length: 7 }).map((_, i) => (
             <div key={i} className="flex items-center justify-between">
-              <Skeleton className="h-3 w-24" />
-              <Skeleton className="h-3 w-9" />
+              <Skeleton className={`h-3 w-24${tone}`} />
+              <Skeleton className={`h-3 w-9${tone}`} />
             </div>
           ))}
         </div>
@@ -133,18 +266,21 @@ function CompareColumn({
       <div className="w-64 shrink-0 rounded-lg border border-line bg-ink-850 p-4">
         <div className="mb-2 flex justify-between text-[12px] text-zinc-400">
           <span className="font-mono">{charKey.name}-{charKey.realm}</span>
-          <button onClick={onRemove} className="text-zinc-600 hover:text-red-400"><X className="h-4 w-4" /></button>
+          <IconButton onClick={onRemove} className="text-zinc-600 hover:text-red-400">
+            <X className="h-3.5 w-3.5" />
+          </IconButton>
         </div>
         <ErrorBox error={character.error} compact />
       </div>
     )
 
   const c = character.data!
-  const classColor = CLASS_COLORS[c.className] ?? '#d4d4d8'
 
   return (
     <div
-      className={`rise w-64 shrink-0 rounded-lg border bg-ink-850 p-4 ${roleTint(c.role)} ${
+      onClick={onOpen}
+      title="Open full profile"
+      className={`rise w-64 shrink-0 rounded-lg border bg-ink-850 p-4 ${roleTint(c.role)} ${cardInteractive} ${
         listed
           ? 'border-red-500/50 shadow-[0_0_24px_rgba(239,68,68,0.12)]'
           : rank === 1
@@ -152,44 +288,26 @@ function CompareColumn({
             : 'border-line'
       }`}
     >
-      <div className="flex items-start justify-between">
-        <button onClick={onOpen} className="text-left">
-          <div className="flex items-center gap-1.5">
-            <span
-              className="font-display text-lg font-bold leading-tight hover:underline"
-              style={{ color: classColor }}
-            >
-              {c.name}
-            </span>
-            {c.role && <RoleChip role={c.role} />}
-          </div>
-          <div className="text-[11px] text-zinc-500">
-            {c.activeSpec} {c.className} · {c.realmName}
-          </div>
-        </button>
-        <div className="flex items-center gap-2">
-          {listed ? (
-            <span className="rounded border border-red-500/40 bg-red-500/10 px-1 py-px font-display text-[8.5px] font-bold tracking-[0.12em] text-red-400 uppercase">
-              Blacklisted
-            </span>
-          ) : (
-            rank === 1 && (
-              <span title="Top pick" className="text-gold-400">
-                <Crown className="h-4 w-4" fill="currentColor" />
-              </span>
-            )
+      {header(
+        c,
+        <>
+          {!listed && rank === 1 && (
+            <IconButton title="Top pick" className="text-gold-400">
+              <Crown className="h-3.5 w-3.5" fill="currentColor" />
+            </IconButton>
           )}
           {hasComments(charKey) && (
-            <button
+            <IconButton
               onClick={onOpenComments}
               title="Has comments — open them"
-              className="leading-none text-gold-400/80 hover:text-gold-300"
+              className="text-gold-400/80 hover:text-gold-300"
             >
               <MessageSquare className="h-3.5 w-3.5" fill="currentColor" strokeWidth={0} />
-            </button>
+            </IconButton>
           )}
-          <span className="relative">
-            <button
+          {/* stopPropagation: typing in the QuickComment popover must not open the profile */}
+          <span className="relative" onClick={(e) => e.stopPropagation()}>
+            <IconButton
               onClick={(e) => {
                 if (e.shiftKey) {
                   setQuickComment(true)
@@ -203,11 +321,11 @@ function CompareColumn({
                   addedAt: Date.now()
                 })
               }}
-              title={`${listed ? 'Remove from blacklist' : 'Blacklist this player'} · shift+click to comment`}
-              className={`leading-none ${listed ? 'text-red-400' : 'text-zinc-600 hover:text-red-400/70'}`}
+              title={`${listed ? 'Blacklisted — click to remove' : 'Blacklist this player'} · shift+click to comment`}
+              className={listed ? 'text-red-400' : 'text-zinc-600 hover:text-red-400/70'}
             >
-              <Ban className="h-3.5 w-3.5" strokeWidth={2.25} />
-            </button>
+              <Ban className="h-3.5 w-3.5" strokeWidth={2.25} fill={listed ? 'rgba(248,113,113,0.15)' : 'none'} />
+            </IconButton>
             {quickComment && (
               <QuickComment
                 playerId={playerId(charKey)}
@@ -216,9 +334,11 @@ function CompareColumn({
               />
             )}
           </span>
-          <button onClick={onRemove} className="text-zinc-600 hover:text-red-400"><X className="h-4 w-4" /></button>
-        </div>
-      </div>
+          <IconButton onClick={onRemove} title="Remove card" className="text-zinc-600 hover:text-red-400">
+            <X className="h-3.5 w-3.5" />
+          </IconButton>
+        </>
+      )}
 
       {/* single hero number — avg best parse moved into the stats list below */}
       <div className="mt-3 flex items-baseline gap-1.5">
@@ -370,7 +490,9 @@ function PendingCard({
           <div className="font-display text-lg font-bold leading-tight text-zinc-200">{name}</div>
           <div className="text-[11px] text-amber-400">realm unresolved</div>
         </div>
-        <button onClick={onRemove} className="text-zinc-600 hover:text-red-400"><X className="h-4 w-4" /></button>
+        <IconButton onClick={onRemove} className="-mt-1 -mr-1.5 text-zinc-600 hover:text-red-400">
+          <X className="h-3.5 w-3.5" />
+        </IconButton>
       </div>
 
       <div className="mt-3 space-y-2">
@@ -463,8 +585,8 @@ function RoleToggle({ on, onChange }: { on: boolean; onChange: (v: boolean) => v
 }
 
 // role sections for the grouped view — pending (realm-unresolved) cards join
-// the unknown bucket. Premade LFG parties are deliberately broken up into
-// their role groups (the paste parser flattens parties already).
+// the unknown bucket. Stacks whose members span roles split across sections;
+// the shared stack chip still shows they belong together.
 const ROLE_GROUPS: { key: string; label: string; accent: string }[] = [
   { key: 'tank', label: 'Tanks', accent: 'border-sky-400/25 text-sky-300' },
   { key: 'healer', label: 'Healers', accent: 'border-emerald-400/25 text-emerald-300' },
@@ -472,11 +594,15 @@ const ROLE_GROUPS: { key: string; label: string; accent: string }[] = [
   { key: 'unknown', label: 'Role unknown', accent: 'border-line-strong text-zinc-500' }
 ]
 
+const GROUP_BY_ROLE_LS = 'wowchecker:groupByRole'
+
 export function CompareView({
   keys,
   setKeys,
   pending,
   setPending,
+  stacks,
+  setStacks,
   importing,
   onOpenProfile
 }: {
@@ -484,15 +610,22 @@ export function CompareView({
   setKeys: React.Dispatch<React.SetStateAction<CharacterKey[]>>
   pending: string[]
   setPending: React.Dispatch<React.SetStateAction<string[]>>
+  /** playerId → premade ordinal from LFG pastes (see shared/lfg.ts) */
+  stacks: Record<string, number>
+  setStacks: React.Dispatch<React.SetStateAction<Record<string, number>>>
   /** player count of an in-flight LFG import — shows a status line under the cards */
   importing: number | null
   onOpenProfile: (k: CharacterKey, atTab?: 'Comments') => void
 }): React.JSX.Element {
   const { recents } = useRecentSearches()
-  // score/role reported by the cards — cards render in stored order (or role
-  // groups), the crown goes to the best settled score
+  // score/role reported by the cards — the crown goes to the best settled score
   const [meta, setMeta] = useState<Record<string, CardMeta>>({})
-  const [byRole, setByRole] = useState(false)
+  // a UI preference, not shared app data → localStorage, not the (shared) DB
+  const [byRole, setByRole] = useState(() => localStorage.getItem(GROUP_BY_ROLE_LS) === '1')
+  const setByRolePersistent = (v: boolean): void => {
+    localStorage.setItem(GROUP_BY_ROLE_LS, v ? '1' : '0')
+    setByRole(v)
+  }
 
   // functional update: rapid adds (e.g. clicking several recents) must not
   // clobber each other via a stale `keys` closure. No card cap — LFG imports
@@ -506,6 +639,7 @@ export function CompareView({
   const clearAll = (): void => {
     setKeys([])
     setPending([])
+    setStacks({})
     setMeta({})
   }
 
@@ -518,16 +652,23 @@ export function CompareView({
     return best
   }, [meta])
 
-  // role buckets, each sorted best-recommendation-first; unscored cards keep
-  // their add order at the end (Array.sort is stable)
+  const scores = useMemo(
+    () => Object.fromEntries(Object.entries(meta).map(([id, m]) => [id, m.score])),
+    [meta]
+  )
+
+  // flat mode is score-sorted too (stacks stay adjacent, ordered by their avg)
+  const flatOrder = useMemo(
+    () => orderCompareKeys(keys, stacks, scores),
+    [keys, stacks, scores]
+  )
+
+  // role buckets in add order; orderCompareKeys sorts within each at render
   const grouped = useMemo(() => {
     const by: Record<string, CharacterKey[]> = { tank: [], healer: [], dps: [], unknown: [] }
     for (const k of keys) {
       const role = meta[playerId(k)]?.role
       by[role && role in by ? role : 'unknown'].push(k)
-    }
-    for (const list of Object.values(by)) {
-      list.sort((a, b) => (meta[playerId(b)]?.score ?? -1) - (meta[playerId(a)]?.score ?? -1))
     }
     return by
   }, [keys, meta])
@@ -550,10 +691,15 @@ export function CompareView({
         <CompareColumn
           charKey={k}
           rank={bestId === id && keys.length > 1 ? 1 : null}
+          stack={stacks[id] ?? null}
           onRemove={() => {
             setKeys((prev) => prev.filter((x) => playerId(x) !== id))
-            // prune the meta too, or the crown keeps pointing at the ghost
+            // prune meta/stacks too, or the crown keeps pointing at the ghost
             setMeta((prev) => {
+              const { [id]: _gone, ...rest } = prev
+              return rest
+            })
+            setStacks((prev) => {
               const { [id]: _gone, ...rest } = prev
               return rest
             })
@@ -567,7 +713,7 @@ export function CompareView({
 
   const renderPending = (name: string): React.JSX.Element => (
     <PendingCard
-      key={name}
+      key={`pending:${name}`}
       name={name}
       onResolve={(k) => {
         setPending((prev) => prev.filter((n) => n !== name))
@@ -576,6 +722,33 @@ export function CompareView({
       onRemove={() => setPending((prev) => prev.filter((n) => n !== name))}
     />
   )
+
+  // ONE flex container for both modes: toggling only reorders keyed siblings
+  // (React moves the DOM nodes), so cards never remount and never refetch.
+  // Grouped mode interleaves full-width header rows (basis-full) between runs.
+  const children: React.JSX.Element[] = []
+  if (byRole) {
+    for (const g of ROLE_GROUPS) {
+      const list = orderCompareKeys(grouped[g.key], stacks, scores)
+      const withPending = g.key === 'unknown' ? pending : []
+      if (list.length === 0 && withPending.length === 0) continue
+      children.push(
+        <div key={`hdr:${g.key}`} className="mt-2 basis-full first:mt-0">
+          <h3
+            className={`flex items-baseline gap-2.5 border-b pb-2 font-display text-[16px] font-bold tracking-[0.16em] uppercase ${g.accent}`}
+          >
+            {g.label}
+            <span className="font-mono text-[15px] font-semibold text-zinc-400">
+              {list.length + withPending.length}
+            </span>
+          </h3>
+        </div>
+      )
+      children.push(...list.map(renderCard), ...withPending.map(renderPending))
+    }
+  } else {
+    children.push(...flatOrder.map(renderCard), ...pending.map(renderPending))
+  }
 
   return (
     <div className="space-y-4 p-5">
@@ -586,14 +759,14 @@ export function CompareView({
         title="Add players to compare"
         className="rise rise-1 relative z-20"
         aside={
-          (keys.length > 0 || pending.length > 0) && (
-            <div className="flex items-center gap-4">
-              <RoleToggle on={byRole} onChange={setByRole} />
+          <div className="flex items-center gap-4">
+            <RoleToggle on={byRole} onChange={setByRolePersistent} />
+            {(keys.length > 0 || pending.length > 0) && (
               <Button variant="danger" size="sm" onClick={clearAll}>
                 Clear all
               </Button>
-            </div>
-          )
+            )}
+          </div>
         }
       >
         <div className="flex flex-wrap items-center gap-2">
@@ -614,35 +787,8 @@ export function CompareView({
           title="No players added yet"
           hint="Add two or more applicants to rank them side by side with your configured weights."
         />
-      ) : byRole ? (
-        <div className="space-y-5 pb-2">
-          {ROLE_GROUPS.map((g) => {
-            const list = grouped[g.key]
-            const withPending = g.key === 'unknown' ? pending : []
-            if (list.length === 0 && withPending.length === 0) return null
-            return (
-              <section key={g.key}>
-                <h3
-                  className={`mb-3 border-b pb-1.5 font-display text-[11px] font-semibold tracking-[0.18em] uppercase ${g.accent}`}
-                >
-                  {g.label}
-                  <span className="ml-2 font-mono text-[10px] text-zinc-600">
-                    {list.length + withPending.length}
-                  </span>
-                </h3>
-                <div className="flex flex-wrap gap-3">
-                  {list.map(renderCard)}
-                  {withPending.map(renderPending)}
-                </div>
-              </section>
-            )
-          })}
-        </div>
       ) : (
-        <div className="flex flex-wrap gap-3 pb-2">
-          {keys.map(renderCard)}
-          {pending.map(renderPending)}
-        </div>
+        <div className="flex flex-wrap gap-3 pb-2">{children}</div>
       )}
 
       {/* LFG import status — a quiet line below the cards (the old full-screen
@@ -667,7 +813,7 @@ function CardReporter({
   onMeta: (score: number | null, role: string | null) => void
   children: React.ReactNode
 }): React.JSX.Element {
-  const { ranking, settling, character } = useAnalysis(charKey)
+  const { ranking, settling, character } = useAnalysis(charKey, { lean: true })
   // only report settled scores — a half-loaded ranking must not steal the
   // crown; the role reports as soon as the character loads so grouping works
   // while the rest is still crunching
