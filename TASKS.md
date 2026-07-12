@@ -10,6 +10,15 @@ items to **Done** with a date, and note anything learned in CLAUDE.md's session 
 
 ## Done
 
+- [x] 2026-07-12 — Deploy prep for showing friends (InfinityFree can't run
+      Node — static/PHP only): render.yaml blueprint (free tier, Node 24
+      pinned for node:sqlite, ELECTRON_SKIP_BINARY_DOWNLOAD, HOST=0.0.0.0,
+      secrets prompted in dashboard), engines >=23 in package.json, DEPLOY.md
+      with Render steps + cloudflared-tunnel alternative + free-tier caveats
+      (sleeps, ephemeral SQLite = comments/blacklist reset, shared state, no
+      auth). Verified locally with Render-style env: static 200 + /api/invoke
+      answers on HOST=0.0.0.0. Remaining USER steps: create GitHub repo, push,
+      New→Blueprint on render.com, paste the 4 API keys.
 - [x] 2026-07-09 — Ranking rework round 4 (root causes found via Andymeow +
       Speculation): (1) headline metrics anchored on each dungeon's HIGHEST
       logged key, so one depleted junk log (e.g. a +26 parse-2) dragged Best

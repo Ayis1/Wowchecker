@@ -42,6 +42,14 @@ OP.GG-style WoW Mythic+ scouting desktop app. Electron 43 + React 19 + TS + Tail
 
 ## Session log (newest first)
 
+- **2026-07-12 (24)**: Render deploy prep (user's InfinityFree site can't run
+  Node). render.yaml (free plan; NODE_VERSION 24.4.1 — node:sqlite needs 23+;
+  ELECTRON_SKIP_BINARY_DOWNLOAD=1 since the web build never launches Electron;
+  npm ci --include=dev because Render sets NODE_ENV=production which would
+  skip tsx/electron-vite; HOST=0.0.0.0; 4 secrets sync:false), engines>=23,
+  DEPLOY.md. Verified the exact Render pipeline locally (build + HOST/PORT
+  env serve → static 200, /api/invoke OK). Repo still has NO remote — user
+  must create GitHub repo + push, then Blueprint-deploy. 44 tests green.
 - **2026-07-09 (23)**: Ranking round 4 — two systemic bugs: (a) peak metrics
   anchored on max LOGGED key per dungeon, so one junk depleted log poisoned
   Best Avg Parse/brackets/deaths (Andymeow: 7×100+one 0 = 87.5 while the table

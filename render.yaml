@@ -1,0 +1,28 @@
+# Render blueprint: deploys the WEB build (src/server + built renderer).
+# Free tier: sleeps after ~15 idle minutes; filesystem is EPHEMERAL, so the
+# server-side SQLite (API cache + comments/favorites/blacklist) resets on
+# every restart/redeploy — fine for demos, not for real shared use.
+services:
+  - type: web
+    name: wowchecker
+    runtime: node
+    plan: free
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm run web:serve
+    envVars:
+      # Render injects PORT itself; the server reads it.
+      - key: HOST
+        value: 0.0.0.0 # server defaults to 127.0.0.1 — must opt in on a host
+      - key: NODE_VERSION
+        value: 24.4.1 # node:sqlite needs Node 23+; match local major
+      - key: ELECTRON_SKIP_BINARY_DOWNLOAD
+        value: "1" # web build never launches Electron — skip the ~100MB download
+      # Secrets: set these in the Render dashboard (sync: false = prompt there).
+      - key: WCL_CLIENT_ID
+        sync: false
+      - key: WCL_CLIENT_SECRET
+        sync: false
+      - key: BLIZZARD_CLIENT_ID
+        sync: false
+      - key: BLIZZARD_CLIENT_SECRET
+        sync: false

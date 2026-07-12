@@ -5,6 +5,9 @@
   "main": "./out/main/index.js",
   "author": "Johannes Pedersen",
   "private": true,
+  "engines": {
+    "node": ">=23"
+  },
   "scripts": {
     "dev": "electron-vite dev --watch",
     "build": "electron-vite build",
