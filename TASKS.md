@@ -6,6 +6,50 @@ items to **Done** with a date, and note anything learned in CLAUDE.md's session 
 
 ## Backlog
 
+- [ ] Group-by-role toggle is purely visual: flipping it must NOT refetch or
+      reload any card data (today it triggers a full reload). Re-sort/regroup
+      the already-loaded cards only.
+- [ ] Sort compare cards by recommendation score even when the group-by-role
+      toggle is OFF (best first). Today they only get score-sorted when
+      grouping is on; off = add order.
+- [ ] LFG paste: surface premade groups. In the raider.io export, two or more
+      players sharing one nested array queued together as a stack — keep that
+      party structure through the parser (it currently flattens) and show it
+      on the cards (visual grouping/bracket or a "Stack of N" badge, linking
+      the members). When ordering, a group sorts by the AVERAGE of its
+      members' recommendation scores and its members stay adjacent.
+      Example with a stack: {"group":["1-Iari-ravencrest","1-Dfile-draenor"],"queue":["1-Dejr-ravencrest",["4-Ziarawrr-hyjal","2-Âmbr-hyjal"],"4-Стонподруг-howling-fjord","2-Reiher-blackmoore","1-Lunawh-tarren-mill","4-Quantosdruid-burning-legion","1-Icónion-thrall","1-Wazyrelzena-kazzak","2-Шамангус-gordunni","2-Lwna-tarren-mill"],"activity":486,"region":"eu"}
+      ["4-Ziarawrr-hyjal","2-Âmbr-hyjal"] is together and should be treated as such
+- [ ] Group-by-role toggle: always visible in Compare (today it only appears
+      once cards exist) and its on/off state persists across sessions
+      (settings storage).
+- [ ] Lean card-fetch path: audit exactly what a compare card displays and
+      add a card-specific request that fetches ONLY that — skip anything
+      expensive that only the full profile view needs. Trim the card's
+      content slightly if that unlocks a meaningfully cheaper fetch.
+- [ ] Spec icons on compare cards so same-class players are distinguishable
+      (e.g. two warlocks): find a reliable spec-icon URL source, add it to
+      the CSP img-src allowlist, graceful fallback when spec is unknown.
+- [ ] Compare card header layout rework: blacklist ⛔ and close ✕ icons are
+      misaligned, and the role tag + blacklist icon collide when space is
+      tight. Redesign the header so all controls have stable, aligned
+      positions with room at every card width — no overlap, no ugly cramming.
+- [ ] Compare card skeletons: tint them with the card's role color (same
+      gradient family as loaded cards) instead of the default grey skeleton
+      colors.
+- [ ] Role section headers (TANKS / HEALERS / DPS) in grouped view: larger
+      and better balanced — current size looks off.
+- [ ] Sidebar list polish: (a) the Recents/Favorites list-item icon is
+      vertically off-center — fix alignment; (b) the realm name is indented
+      to reserve space for a favorite star that only appears on hover —
+      redesign so nothing looks reserved/empty (e.g. star always visible at
+      low opacity, or star docked right) — pick something that looks
+      intentional.
+- [ ] Ctrl+V discoverability: a small, condensed hint near the search box
+      that pasting (show the actual keycommand, e.g. a ⌨ Ctrl+V chip)
+      imports raider.io LFG data as compare cards. Minimal space, always
+      legible.
+
 ## In progress
 
 ## Done

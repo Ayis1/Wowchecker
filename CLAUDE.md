@@ -47,6 +47,17 @@ OP.GG-style WoW Mythic+ scouting desktop app. Electron 43 + React 19 + TS + Tail
 
 ## Session log (newest first)
 
+- **2026-07-12 (36)**: Render persistence root-caused + backlog triage, no app
+  code. DB wiped on deploy because the service is BLUEPRINT MANAGED — dashboard
+  disk/env alone don't stick; render.yaml now carries plan:starter + disk
+  (/var/data) + DATA_DIR envVar as source of truth (DEPLOY.md updated with the
+  Shell verification steps). Verified via live /api/invoke favorites probe:
+  wrote a test favorite, gone after user's deploy → DB was on ephemeral FS.
+  User must push + let Render sync, then re-run the favorite/restart test.
+  11 compare/UI tasks added to TASKS.md (toggle no-refetch + persistence,
+  score sort when ungrouped, LFG premade stacks w/ avg-score ordering, lean
+  card-fetch path, spec icons, card header rework, tinted skeletons, sidebar
+  star redesign, Ctrl+V hint).
 - **2026-07-12 (35)**: Abandoned-runs UNDELETED as WIP, disabled behind
   `ABANDONED_RUNS_ENABLED` in NEW src/shared/flags.ts — one flag re-enables
   fetch + factor + slider + UI. Restored from HEAD via `git show`: abandon.ts,

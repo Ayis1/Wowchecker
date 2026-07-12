@@ -1,28 +1,23 @@
 # Render blueprint: deploys the WEB build (src/server + built renderer).
-# Free tier: sleeps after ~15 idle minutes; filesystem is EPHEMERAL, so the
-# server-side SQLite (API cache + comments/favorites/blacklist) resets on
-# every restart/redeploy — fine for demos, not for real shared use.
-#
-# To PERSIST the DB across redeploys (needs the paid Starter plan — Render
-# disks aren't available on free), uncomment the disk block below and add
-#   - key: DATA_DIR
-#     value: /var/data
-# to envVars. The Settings → "Reset database" button then becomes the way to
-# wipe it manually.
-#
-#    disk:
-#      name: wowchecker-data
-#      mountPath: /var/data
-#      sizeGB: 1
+# The service is Blueprint managed: THIS FILE is the source of truth — disk +
+# DATA_DIR must live here, or a future sync can silently drop dashboard-only
+# settings and the SQLite DB goes back to the ephemeral filesystem (wiped on
+# every deploy/restart). Settings → "Reset database" is the manual wipe switch.
 services:
   - type: web
     name: wowchecker
     runtime: node
-    plan: free
+    plan: starter # disks require a paid plan; free tier = ephemeral only
     buildCommand: npm ci --include=dev && npm run build
     startCommand: npm run web:serve
+    disk:
+      name: wowchecker-data
+      mountPath: /var/data
+      sizeGB: 1
     envVars:
       # Render injects PORT itself; the server reads it.
+      - key: DATA_DIR
+        value: /var/data # SQLite lives on the persistent disk (see disk above)
       - key: HOST
         value: 0.0.0.0 # server defaults to 127.0.0.1 — must opt in on a host
       - key: NODE_VERSION

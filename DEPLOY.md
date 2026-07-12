@@ -35,13 +35,15 @@ Prints a public https URL that works while your PC runs.
 
 ## Persisting the database across redeploys
 
-The free tier cannot persist files — Render disks require the Starter plan
-(~$7/mo). When you upgrade: add a 1 GB disk mounted at `/var/data` (the
-commented block in `render.yaml`) and set env `DATA_DIR=/var/data`. The
-SQLite DB (cache + comments/favorites/blacklist) then survives restarts and
-redeploys, and Settings → **Reset database** (5-second-countdown confirm) is
-the manual wipe switch. On the free tier the reset button still works — it
-just also happens automatically whenever the service restarts.
+Configured in `render.yaml` (Starter plan + 1 GB disk at `/var/data` +
+`DATA_DIR=/var/data`). Because the service is Blueprint managed, these MUST
+stay in `render.yaml` — dashboard-only disk/env settings can be dropped by a
+Blueprint sync, which silently moves the DB back to the ephemeral filesystem
+(wiped on every deploy/restart). With the disk active, the SQLite DB (cache +
+comments/favorites/blacklist) survives restarts and redeploys; Settings →
+**Reset database** (5-second-countdown confirm) is the manual wipe switch.
+Verify after a deploy: Render Shell tab → `ls /var/data` should show
+`wowchecker.db`; `echo $DATA_DIR` should print `/var/data`.
 
 ## If it outgrows demos
 
