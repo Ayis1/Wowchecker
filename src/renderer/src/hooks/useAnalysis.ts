@@ -15,6 +15,7 @@ import {
   useFightStats,
   useKeyRuns,
   useParseTimeline,
+  useRecentReports,
   useRioProfile,
   useWeights
 } from './queries'
@@ -50,6 +51,11 @@ export function useAnalysis(charKey: CharacterKey | null) {
     zones.data?.mplus?.id,
     metrics.mplus
   )
+  // cheap reports30 list (shared with the WCL tab) — feeds the outage
+  // detection below, deliberately NOT the expensive per-report key-run scan
+  const reports = useRecentReports(character.data ? charKey : null)
+  // WIP abandoned-runs scan: the hook is flag-gated and never fetches while
+  // ABANDONED_RUNS_ENABLED is off (data stays undefined, abandon stays null)
   const keyRuns = useKeyRuns(character.data ? charKey : null)
   const { weights, saveWeights } = useWeights()
 
@@ -155,6 +161,7 @@ export function useAnalysis(charKey: CharacterKey | null) {
 
   // true while ANY data source is still on its first load — ranking/summary
   // numbers keep shifting until this settles
+  // keyRuns.isLoading is always false while the flag is off (disabled query)
   const settling =
     character.isLoading ||
     rio.isLoading ||
@@ -164,17 +171,17 @@ export function useAnalysis(charKey: CharacterKey | null) {
     fightStats.isLoading
 
   // WCL's rankings API intermittently returns null/[] without an error while
-  // the rest of their API keeps working. Logged keystone runs existing (from
-  // the reports scan) with a completely empty parse timeline is that outage —
-  // a player who logs runs always has ranks. Cached players are unaffected
-  // (outage armor in the main process serves their previous data).
-  // isSuccess (not just !isLoading): a timeline ERROR also leaves data empty,
-  // and a network failure must not masquerade as a WCL rankings outage
+  // the rest of their API keeps working. Recent M+ reports existing with a
+  // completely empty parse timeline is that outage — a player who logs runs
+  // always has ranks. Cached players are unaffected (outage armor in the main
+  // process serves their previous data).
+  // isSuccess on BOTH queries: an ERROR also leaves data empty, and a network
+  // failure must not masquerade as a WCL rankings outage
   const wclDegraded =
     timeline.isSuccess &&
-    !keyRuns.isLoading &&
+    reports.isSuccess &&
     (timeline.data?.length ?? 0) === 0 &&
-    (keyRuns.data?.length ?? 0) > 0
+    (reports.data?.reports ?? []).some((r) => /mythic\+/i.test(r.zoneName ?? ''))
 
   return {
     character,

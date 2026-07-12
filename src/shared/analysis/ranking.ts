@@ -5,6 +5,7 @@ import type {
   RankingWeights,
   ReliabilityStats
 } from '../types'
+import { ABANDONED_RUNS_ENABLED } from '../flags'
 import type { BracketProfile, PeakConsistency } from './dungeons'
 import type { ParseTrend } from './trends'
 
@@ -18,7 +19,8 @@ export interface BestKeyFightSummary {
 export interface RankingInputs {
   mythicPlusScore: number | null
   reliability: ReliabilityStats | null
-  abandon: AbandonStats | null
+  /** WIP — only supplied (and only judged) when ABANDONED_RUNS_ENABLED is on */
+  abandon?: AbandonStats | null
   wclMedianParse: number | null
   parseTrend: ParseTrend | null
   /** deaths/interrupts across peak-key logs; optional so older callers keep working */
@@ -40,6 +42,23 @@ interface FactorSpec {
   /** data provenance, shown as a "?" tooltip in the breakdown */
   source: string
   compute: (inp: RankingInputs) => { value: number | null; explanation: string }
+}
+
+// WIP-disabled factor — joins FACTORS (and thereby Statistics + the Settings
+// slider, both derived from FACTORS) only when the flag is on
+const ABANDON_FACTOR: FactorSpec = {
+  key: 'abandonRate',
+  label: 'Abandoned Keys',
+  source:
+    'Keystone runs reconstructed from recent Warcraft Logs reports; a key that never reaches a completion fight counts as abandoned. Covers logged runs only.',
+  compute: ({ abandon: a }) =>
+    !a || a.totalRuns === 0
+      ? { value: null, explanation: 'No logged keys to measure abandonment from.' }
+      : {
+          // 0% abandoned → 100; 20% → 50; 40%+ → 0
+          value: clamp(100 - a.abandonRate * 250),
+          explanation: `${a.abandoned} of ${a.totalRuns} logged keys abandoned midway. Covers logged runs only.`
+        }
 }
 
 const FACTORS: FactorSpec[] = [
@@ -86,20 +105,7 @@ const FACTORS: FactorSpec[] = [
       }
     }
   },
-  {
-    key: 'abandonRate',
-    label: 'Abandoned Keys',
-    source:
-      'Keystone runs reconstructed from recent Warcraft Logs reports; a key that never reaches a completion fight counts as abandoned. Covers logged runs only.',
-    compute: ({ abandon: a }) =>
-      !a || a.totalRuns === 0
-        ? { value: null, explanation: 'No logged keys to measure abandonment from.' }
-        : {
-            // 0% abandoned → 100; 20% → 50; 40%+ → 0
-            value: clamp(100 - a.abandonRate * 250),
-            explanation: `${a.abandoned} of ${a.totalRuns} logged keys abandoned midway. Covers logged runs only.`
-          }
-  },
+  ...(ABANDONED_RUNS_ENABLED ? [ABANDON_FACTOR] : []),
   {
     key: 'wclMedianParse',
     label: 'Median Parse',

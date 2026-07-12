@@ -47,6 +47,42 @@ OP.GG-style WoW Mythic+ scouting desktop app. Electron 43 + React 19 + TS + Tail
 
 ## Session log (newest first)
 
+- **2026-07-12 (35)**: Abandoned-runs UNDELETED as WIP, disabled behind
+  `ABANDONED_RUNS_ENABLED` in NEW src/shared/flags.ts — one flag re-enables
+  fetch + factor + slider + UI. Restored from HEAD via `git show`: abandon.ts,
+  AbandonedRunsCard, getKeyRuns section, channel, api, useKeyRuns (gated
+  `enabled: flag && !!key` → zero WCL cost while off). abandonRate back in
+  RankingWeights/DEFAULT_WEIGHTS (inert in storage); factor joins FACTORS via
+  spread-ternary; KEY CHANGE: Settings weights editor iterates FACTOR_LABELS
+  (from FACTORS) instead of DEFAULT_WEIGHTS keys, so flag-disabled factors
+  render no orphan slider — keep it that way. Legacy weight list gained the
+  0.0.6 no-abandonRate set. wclDegraded stays on reports30 (cheaper than the
+  scan even when the flag turns on). No changelog bump (UI + requests
+  unchanged; verified live: 4 tiles, 10 sliders — remember location.reload()
+  after shared/ edits or tab bodies render blank). 54 tests + typecheck green
+  incl. a flag-aware gating test that survives the flip.
+- **2026-07-12 (34)**: Cleared all 5 session-33 tasks, live-verified, → 0.0.6.
+  Abandoned-runs feature DELETED end to end (UI stat/card/row, abandonRate
+  factor + weight key, summary line, keyRuns fetch, main-process scan —
+  ~24 WCL pts/profile saved; code recoverable at commit 1f011db, docs note
+  added). wclDegraded now = M+ reports in the cheap reports30 list + empty
+  timeline (reports30 already rode along on every profile open). Compare:
+  ScoreReporter → CardReporter reporting {score, role}; "Group by role"
+  toggle renders Tanks/Healers/DPS/unknown sections (score-desc within,
+  premades split up — parser flattens parties anyway); always-on role tint =
+  gradient over bg-ink-850 (background-image stacks on background-color);
+  skeleton cards mirror the loaded layout incl. real name/role once character
+  resolves. LFG overlay → status line below the cards (App passes lfgBusy to
+  CompareView; overlay wrapper div removed). Drove the paste flow via
+  `new ClipboardEvent('paste',{clipboardData:new DataTransfer()})` over CDP —
+  works headlessly. node_modules was missing lucide-react (fresh env?) —
+  `npm install` before suspecting code. 51 tests + typecheck green.
+- **2026-07-12 (33)**: Backlog triage only — 5 user tasks added to TASKS.md:
+  disable abandon logs; LFG import overlay → message below the cards; Compare
+  role-sort toggle (role group headlines, score order within groups, premades
+  broken up or under a "Stacks" headline — dealer's choice); always-on
+  role-based card tint; compare-card skeletons matching the real loaded
+  layout. No app code changed.
 - **2026-07-12 (32)**: Changelog accordions (latest open + CURRENT badge,
   older folded w/ change counts); 0.0.1–0.0.4 backfilled from git history as
   user-facing bullets (initial → comments/OCR → outage armor/refresh →

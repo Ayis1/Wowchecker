@@ -50,7 +50,9 @@ export function SettingsView(): React.JSX.Element {
           <Skeleton className="h-24" />
         ) : (
           <div className="grid grid-cols-1 gap-x-6 gap-y-1 md:grid-cols-2">
-            {(Object.keys(DEFAULT_WEIGHTS) as (keyof RankingWeights)[]).map((key) => {
+            {/* FACTOR_LABELS (not DEFAULT_WEIGHTS) so flag-disabled factors
+                (abandonRate WIP) don't render an orphan slider */}
+            {(Object.keys(FACTOR_LABELS) as (keyof RankingWeights)[]).map((key) => {
               const active = editing === key
               return (
                 <div key={key} className="text-[12px]">

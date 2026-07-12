@@ -328,8 +328,8 @@ interface RecentReportsData {
 
 /**
  * The character's 30 most recent reports with full fields — fetched once and
- * shared by getRecentReports (WCL tab list) and getKeyRuns (abandon scan),
- * which previously each ran their own near-identical query.
+ * shared by getRecentReports (WCL tab list + the renderer's outage detection)
+ * and getKeyRuns (WIP-disabled abandon scan).
  */
 async function getReportsRaw(
   key: CharacterKey
@@ -376,6 +376,9 @@ async function getReportsRaw(
 }
 
 // ---------- key runs (abandoned-run detection) ----------
+// WIP-DISABLED: nothing calls this while ABANDONED_RUNS_ENABLED
+// (shared/flags.ts) is off — the ~24-point per-profile scan costs nothing.
+// The wcl:keyRuns channel stays registered so flipping the flag is enough.
 
 const REPORTS_TO_SCAN = 12
 
@@ -482,6 +485,7 @@ export async function getKeyRuns(key: CharacterKey): Promise<WclKeyRun[]> {
     }
   )
 }
+
 
 // ---------- per-fight stats (deaths / interrupts) ----------
 

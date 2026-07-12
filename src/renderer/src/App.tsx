@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useIsFetching } from '@tanstack/react-query'
-import { Loader2, Menu, X } from 'lucide-react'
+import { Menu, X } from 'lucide-react'
 import type { CharacterKey } from '@shared/types'
 import { parseLfgExport } from '@shared/lfg'
 import { Sidebar } from './components/Sidebar'
@@ -80,8 +80,8 @@ export default function App(): React.JSX.Element {
   const { addRecent } = useRecentSearches()
 
   // LFG paste import: Ctrl+V of the raider.io LFG export ANYWHERE creates
-  // compare cards for every applicant. A big import shows an overlay in the
-  // main section until the queries settle.
+  // compare cards for every applicant. While the import's queries settle,
+  // Compare shows a status line below the cards.
   const [lfgBusy, setLfgBusy] = useState<number | null>(null)
   const lfgStartRef = useRef(0)
   const fetching = useIsFetching()
@@ -196,21 +196,6 @@ export default function App(): React.JSX.Element {
           className="absolute inset-0 z-30 hidden bg-black/50 max-lg:block"
         />
       )}
-      {/* wrapper (NOT the scroller) anchors the import overlay, so it covers
-          the viewport even when the card grid is scrolled */}
-      <div className="relative flex min-w-0 flex-1 flex-col">
-        {lfgBusy != null && (
-          <div className="pop absolute inset-0 z-40 flex flex-col items-center justify-center gap-3 bg-ink-950/85 backdrop-blur-[2px]">
-            <Loader2 className="h-8 w-8 animate-spin text-gold-400" />
-            <div className="font-display text-[13px] font-semibold tracking-[0.18em] text-zinc-300 uppercase">
-              Importing {lfgBusy} players from LFG
-            </div>
-            <p className="max-w-sm text-center text-[12px] text-zinc-500">
-              Pulling Raider.IO profiles and Warcraft Logs parses for everyone — cards land as
-              each player settles.
-            </p>
-          </div>
-        )}
       <main className="flex min-w-0 flex-1 flex-col overflow-y-auto max-lg:pt-12">
         {mode === 'compare' ? (
           <CompareView
@@ -218,6 +203,7 @@ export default function App(): React.JSX.Element {
             setKeys={setCompareKeys}
             pending={comparePending}
             setPending={setComparePending}
+            importing={lfgBusy}
             onOpenProfile={select}
           />
         ) : mode === 'settings' ? (
@@ -305,7 +291,6 @@ export default function App(): React.JSX.Element {
           </>
         )}
       </main>
-      </div>
     </div>
   )
 

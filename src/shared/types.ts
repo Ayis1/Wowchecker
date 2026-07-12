@@ -206,6 +206,7 @@ export interface WclZone {
 /**
  * One keystone run reconstructed from a WCL report: fights sharing a dungeon
  * and key level within a report, with the character present.
+ * WIP — only fetched when ABANDONED_RUNS_ENABLED (shared/flags.ts) is on.
  */
 export interface WclKeyRun {
   reportCode: string
@@ -248,6 +249,7 @@ export interface RankingWeights {
   mythicPlusScore: number
   highestTimedKey: number
   recentActivity: number
+  /** inert while ABANDONED_RUNS_ENABLED is off (factor + slider hidden) */
   abandonRate: number
   wclMedianParse: number
   parseConsistency: number
@@ -258,7 +260,9 @@ export interface RankingWeights {
   specMetric: number
 }
 
-// averageKeyLevel was removed as a factor (user: tells nothing the score doesn't).
+// averageKeyLevel was removed as a factor (user: tells nothing the score doesn't);
+// abandonRate is WIP-disabled via ABANDONED_RUNS_ENABLED (its weight stays stored
+// but the factor, slider and UI are hidden while the flag is off).
 // app:weights:get merges stored weights over these keys only, so removed factors
 // drop out of old installs automatically.
 // Core four (user-defined): score (high keys), bracket mix (≈ best parse

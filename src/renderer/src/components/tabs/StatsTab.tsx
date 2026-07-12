@@ -1,4 +1,5 @@
 import type { CharacterKey } from '@shared/types'
+import { ABANDONED_RUNS_ENABLED } from '@shared/flags'
 import { useAnalysis } from '../../hooks/useAnalysis'
 import { AbandonedRunsCard } from '../AbandonedRunsCard'
 import { Card, HelpTip, Skeleton, TableCardSkeleton } from '../ui'
@@ -12,7 +13,7 @@ export function StatsTab({ charKey }: { charKey: CharacterKey }): React.JSX.Elem
   if (character.isLoading || !ranking)
     return (
       <div className="space-y-3">
-        {/* mirrors the loaded layout: summary card, breakdown card, abandoned runs */}
+        {/* mirrors the loaded layout: summary card, breakdown card */}
         <TableCardSkeleton rows={4} />
         <section className="rounded-lg border border-line bg-ink-850/80">
           <header className="flex items-center border-b border-line px-4 py-2.5">
@@ -30,7 +31,7 @@ export function StatsTab({ charKey }: { charKey: CharacterKey }): React.JSX.Elem
             </div>
           </div>
         </section>
-        <TableCardSkeleton rows={5} />
+        {ABANDONED_RUNS_ENABLED && <TableCardSkeleton rows={5} />}
       </div>
     )
 
@@ -39,7 +40,7 @@ export function StatsTab({ charKey }: { charKey: CharacterKey }): React.JSX.Elem
       {/* generated summary */}
       <Card
         title="Player Summary"
-        help="Sentences generated deterministically from the numbers on this profile (Raider.IO runs, Warcraft Logs parses, reconstructed key runs) — every claim traces to a metric shown in the app."
+        help="Sentences generated deterministically from the numbers on this profile (Raider.IO runs, Warcraft Logs parses) — every claim traces to a metric shown in the app."
         className="rise rise-1"
       >
         {summary ? (
@@ -139,13 +140,15 @@ export function StatsTab({ charKey }: { charKey: CharacterKey }): React.JSX.Elem
         </p>
       </Card>
 
-      {/* abandoned-run analysis (WCL-logged keys only) */}
-      <AbandonedRunsCard
-        abandon={abandon}
-        loading={keyRuns.isLoading}
-        error={keyRuns.error}
-        className="rise rise-3"
-      />
+      {/* abandoned-run analysis — WIP feature, flag-disabled (shared/flags.ts) */}
+      {ABANDONED_RUNS_ENABLED && (
+        <AbandonedRunsCard
+          abandon={abandon}
+          loading={keyRuns.isLoading}
+          error={keyRuns.error}
+          className="rise rise-3"
+        />
+      )}
     </div>
   )
 }

@@ -13,6 +13,17 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.0.6',
+    date: '2026-07-12',
+    changes: [
+      'Abandoned-runs tracking removed everywhere (stat, Statistics card, compare row, ranking factor) — it could only see logged runs, far too incomplete to judge anyone by. Profiles also open cheaper on the Warcraft Logs API now.',
+      'Compare: new "Group by role" switch — cards sort into Tanks / Healers / DPS sections, best recommendation first within each.',
+      'Compare cards are tinted by role (blue tank, green healer, red DPS) so roles read at a glance.',
+      'LFG imports show a status line below the cards instead of a screen-covering overlay — you can watch the cards fill in.',
+      'Loading compare cards now mirror the real card layout instead of a gray block.'
+    ]
+  },
+  {
     version: '0.0.5',
     date: '2026-07-12',
     changes: [

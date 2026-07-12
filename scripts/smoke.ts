@@ -9,6 +9,7 @@ import * as blizzard from '../src/main/api/blizzard'
 import * as rio from '../src/main/api/raiderio'
 import * as wcl from '../src/main/api/warcraftlogs'
 import type { CharacterKey, Region, WclMetric } from '../src/shared/types'
+import { ABANDONED_RUNS_ENABLED } from '../src/shared/flags'
 
 const [name = 'gingi', realm = 'tarren-mill', region = 'eu'] = process.argv.slice(2)
 const key: CharacterKey = { region: region as Region, realm, name: name.toLowerCase() }
@@ -85,13 +86,15 @@ async function main(): Promise<void> {
     }
   }
 
-  console.log('\n--- WCL: key runs (abandoned detection) ---')
-  const kr = await wcl.getKeyRuns(key)
-  const abandoned = kr.filter((r) => !r.completed)
-  console.log(
-    `${kr.length} logged keys, ${abandoned.length} abandoned` +
-      (abandoned[0] ? ` (latest: ${abandoned[0].dungeon} +${abandoned[0].keystoneLevel})` : '')
-  )
+  if (ABANDONED_RUNS_ENABLED) {
+    console.log('\n--- WCL: key runs (abandoned detection, WIP flag) ---')
+    const kr = await wcl.getKeyRuns(key)
+    const abandoned = kr.filter((r) => !r.completed)
+    console.log(
+      `${kr.length} logged keys, ${abandoned.length} abandoned` +
+        (abandoned[0] ? ` (latest: ${abandoned[0].dungeon} +${abandoned[0].keystoneLevel})` : '')
+    )
+  }
 
   console.log('\n--- WCL: recent reports ---')
   const rr = await wcl.getRecentReports(key)

@@ -6,7 +6,8 @@ export interface SummaryInputs {
   character: CharacterSummary
   score: number | null
   reliability: ReliabilityStats | null
-  abandon: AbandonStats | null
+  /** WIP — null while ABANDONED_RUNS_ENABLED is off (sentence skipped) */
+  abandon?: AbandonStats | null
   trend: ParseTrend | null
   metricLabel: string // "DPS" | "HPS" | ...
   ranking: RankingResult | null

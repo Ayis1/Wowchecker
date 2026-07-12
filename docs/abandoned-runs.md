@@ -1,5 +1,12 @@
 # Abandoned runs — how they are detected, computed, and where to improve
 
+> **WIP — FLAG-DISABLED 2026-07-12**: the feature is a work in progress and
+> ships disabled behind `ABANDONED_RUNS_ENABLED` in `src/shared/flags.ts` —
+> the logged-runs-only sample is too incomplete to judge anyone by yet, and
+> the per-report scan costs ~24 WCL points per profile open. All code is in
+> the tree (fetch, ranking factor, UI); flipping that one flag re-enables
+> everything. The improvements below are the development starting point.
+
 Audited 2026-07-10. Code references are to the current tree.
 
 ## What "abandoned" means here

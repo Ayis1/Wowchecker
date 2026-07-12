@@ -9,6 +9,7 @@ import type {
   Region,
   WclMetric
 } from '@shared/types'
+import { ABANDONED_RUNS_ENABLED } from '@shared/flags'
 import { api } from '../api'
 
 export const playerId = (k: CharacterKey): string => `${k.region}/${k.realm}/${k.name}`
@@ -90,11 +91,12 @@ export const useParseTimeline = (
     retry: false
   })
 
+/** WIP abandoned-runs scan — never fetches while the flag is off. */
 export const useKeyRuns = (key: CharacterKey | null) =>
   useQuery({
     queryKey: ['wclKeyRuns', key && playerId(key)],
     queryFn: () => api.getKeyRuns(key!),
-    enabled: !!key,
+    enabled: ABANDONED_RUNS_ENABLED && !!key,
     retry: false
   })
 

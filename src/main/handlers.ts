@@ -28,6 +28,11 @@ const h = <A extends unknown[], T>(
 
 /** Every default weight set that ever shipped — used to detect "never customized". */
 const LEGACY_DEFAULT_WEIGHT_SETS: Record<string, number>[] = [
+  // 0.0.6 interlude: abandonRate was fully removed for one session before
+  // coming back flag-disabled — sets stored then lack the key
+  { mythicPlusScore: 30, highestTimedKey: 5, recentActivity: 5, wclMedianParse: 5, parseConsistency: 20, improvementTrend: 2, bestKeyDeaths: 15, bestKeyInterrupts: 3, parseBrackets: 25, specMetric: 8 },
+  // 2026-07-09 session 21 (core-four defaults, pre-specMetric)
+  { mythicPlusScore: 30, highestTimedKey: 5, recentActivity: 5, abandonRate: 3, wclMedianParse: 5, parseConsistency: 20, improvementTrend: 2, bestKeyDeaths: 15, bestKeyInterrupts: 3, parseBrackets: 25 },
   // 2026-07-09 session 20 (consistency/brackets at 25)
   { mythicPlusScore: 40, highestTimedKey: 10, recentActivity: 8, abandonRate: 5, wclMedianParse: 15, parseConsistency: 25, improvementTrend: 3, bestKeyDeaths: 15, bestKeyInterrupts: 5, parseBrackets: 25 },
   // session-20 in-place patch state (user's brackets tweak + consistency fix)
@@ -79,6 +84,7 @@ export const channelHandlers: Record<string, ChannelHandler> = {
     wcl.getParseTimeline(key, zoneId, metric)
   ),
   'wcl:recentReports': h('wcl', (key: CharacterKey) => wcl.getRecentReports(key)),
+  // WIP: only invoked when ABANDONED_RUNS_ENABLED (shared/flags.ts) is on
   'wcl:keyRuns': h('wcl', (key: CharacterKey) => wcl.getKeyRuns(key)),
   'wcl:fightStats': h('wcl', (key: CharacterKey, fights: { reportCode: string; fightId: number }[]) =>
     wcl.getFightStats(key, fights)

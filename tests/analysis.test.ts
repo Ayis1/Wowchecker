@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { RioRun, WclKeyRun, WclRankTimelinePoint } from '@shared/types'
 import { DEFAULT_WEIGHTS } from '@shared/types'
+import { ABANDONED_RUNS_ENABLED } from '@shared/flags'
 import { computeAbandonStats } from '@shared/analysis/abandon'
 import {
   dungeonParseStats,
@@ -61,7 +62,8 @@ describe('computeReliability', () => {
   })
 })
 
-describe('computeAbandonStats', () => {
+// pure math over WclKeyRun[] — tested even while the feature is flag-disabled
+describe('computeAbandonStats (WIP feature)', () => {
   const keyRun = (level: number, completed: boolean, daysAgo = 1): WclKeyRun => ({
     reportCode: 'abc',
     dungeon: 'Skyreach',
@@ -192,7 +194,7 @@ describe('computeRanking', () => {
   const reliability = computeReliability([run(1, 22, 1), run(2, 23, 2), run(3, 21, 0)], NOW)
   it('renormalizes when factors lack data', () => {
     const r = computeRanking(
-      { mythicPlusScore: 3000, reliability, abandon: null, wclMedianParse: null, parseTrend: null },
+      { mythicPlusScore: 3000, reliability, wclMedianParse: null, parseTrend: null },
       DEFAULT_WEIGHTS
     )
     expect(r.dataCoverage).toBeLessThan(1)
@@ -204,7 +206,7 @@ describe('computeRanking', () => {
   })
   it('scores 0 coverage when no data at all', () => {
     const r = computeRanking(
-      { mythicPlusScore: null, reliability: null, abandon: null, wclMedianParse: null, parseTrend: null },
+      { mythicPlusScore: null, reliability: null, wclMedianParse: null, parseTrend: null },
       DEFAULT_WEIGHTS
     )
     expect(r.score).toBe(0)
@@ -212,11 +214,11 @@ describe('computeRanking', () => {
   })
   it('higher parses produce higher scores, all else equal', () => {
     const lo = computeRanking(
-      { mythicPlusScore: 2000, reliability, abandon: null, wclMedianParse: 30, parseTrend: null },
+      { mythicPlusScore: 2000, reliability, wclMedianParse: 30, parseTrend: null },
       DEFAULT_WEIGHTS
     )
     const hi = computeRanking(
-      { mythicPlusScore: 2000, reliability, abandon: null, wclMedianParse: 95, parseTrend: null },
+      { mythicPlusScore: 2000, reliability, wclMedianParse: 95, parseTrend: null },
       DEFAULT_WEIGHTS
     )
     expect(hi.score).toBeGreaterThan(lo.score)
@@ -224,7 +226,7 @@ describe('computeRanking', () => {
   it('M+ score uses the fixed top-heavy 0–4500 curve', () => {
     const at = (score: number) =>
       computeRanking(
-        { mythicPlusScore: score, reliability: null, abandon: null, wclMedianParse: null, parseTrend: null },
+        { mythicPlusScore: score, reliability: null, wclMedianParse: null, parseTrend: null },
         DEFAULT_WEIGHTS
       ).factors.find((f) => f.key === 'mythicPlusScore')!.value!
     expect(at(4500)).toBe(100)
@@ -243,7 +245,7 @@ describe('computeRanking', () => {
         {
           mythicPlusScore: null,
           reliability: null,
-          abandon: null,
+
           wclMedianParse: null,
           parseTrend: null,
           bestKeyFights: { fights: 8, avgDeaths, avgInterrupts }
@@ -261,7 +263,7 @@ describe('computeRanking', () => {
     const none = withFights(0, 0)
     expect(none.factors.find((f) => f.key === 'bestKeyDeaths')!.value).not.toBeNull()
     const missing = computeRanking(
-      { mythicPlusScore: null, reliability: null, abandon: null, wclMedianParse: null, parseTrend: null },
+      { mythicPlusScore: null, reliability: null, wclMedianParse: null, parseTrend: null },
       DEFAULT_WEIGHTS
     )
     expect(missing.factors.find((f) => f.key === 'bestKeyDeaths')!.value).toBeNull()
@@ -284,7 +286,7 @@ describe('computeRanking', () => {
         {
           mythicPlusScore: null,
           reliability: null,
-          abandon: null,
+
           wclMedianParse: null,
           parseTrend: null,
           bracketProfile: peakBracketProfile(percents.map((p) => pt(p)))
@@ -323,8 +325,8 @@ describe('computeRanking', () => {
     expect(peakConsistency([pt(80), pt(80), pt(80)])).toBeNull() // < 5 → no judgement
   })
 
-  it('abandoning keys lowers the score', () => {
-    const mk = (completed: boolean, i: number) => ({
+  it('abandonRate factor exists only behind ABANDONED_RUNS_ENABLED', () => {
+    const mk = (completed: boolean, i: number): WclKeyRun => ({
       reportCode: 'x',
       dungeon: 'D',
       encounterId: 1,
@@ -333,17 +335,7 @@ describe('computeRanking', () => {
       timed: completed ? true : null,
       startTime: NOW - i * 3_600_000
     })
-    const clean = computeRanking(
-      {
-        mythicPlusScore: 2000,
-        reliability,
-        abandon: computeAbandonStats([mk(true, 1), mk(true, 2), mk(true, 3), mk(true, 4)]),
-        wclMedianParse: 60,
-        parseTrend: null
-      },
-      DEFAULT_WEIGHTS
-    )
-    const flaky = computeRanking(
+    const r = computeRanking(
       {
         mythicPlusScore: 2000,
         reliability,
@@ -353,7 +345,8 @@ describe('computeRanking', () => {
       },
       DEFAULT_WEIGHTS
     )
-    expect(clean.score).toBeGreaterThan(flaky.score)
+    // stays correct when the WIP flag flips: gated factor appears with it
+    expect(r.factors.some((f) => f.key === 'abandonRate')).toBe(ABANDONED_RUNS_ENABLED)
   })
 })
 
@@ -469,6 +462,8 @@ describe('generateSummary', () => {
       },
       score: 2800,
       reliability,
+      // generateSummary itself is not flag-gated — useAnalysis passes null
+      // while the WIP flag is off, which skips the sentence
       abandon: computeAbandonStats([
         {
           reportCode: 'x',

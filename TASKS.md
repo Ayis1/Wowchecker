@@ -10,6 +10,47 @@ items to **Done** with a date, and note anything learned in CLAUDE.md's session 
 
 ## Done
 
+- [x] 2026-07-12 — Abandoned-runs code UNDELETED as a work in progress, kept
+      disabled behind `ABANDONED_RUNS_ENABLED` in src/shared/flags.ts (one
+      flag flips fetch + ranking factor + slider + all UI back on): abandon.ts,
+      AbandonedRunsCard, getKeyRuns + wcl:keyRuns channel, useKeyRuns
+      (enabled: flag && !!key → zero WCL cost while off), abandonRate back in
+      RankingWeights/DEFAULT_WEIGHTS but factor/slider hidden (Settings now
+      iterates FACTOR_LABELS, not DEFAULT_WEIGHTS keys), flag-gated M+ stat /
+      Statistics card / compare row, summary sentence (skipped on null).
+      Verified live: UI pixel-identical to the removed state (4 tiles,
+      10 sliders), 54 tests + typecheck green incl. a flag-aware gating test.
+- [x] 2026-07-12 — Abandoned-runs feature removed end to end: M+ "Abandon Rate"
+      stat (grid now 4 tiles), Statistics card, compare-card row, "Abandoned
+      Keys" ranking factor (weights auto-drop the key; old default sets added
+      to the legacy-upgrade list), summary sentence, and the whole main-process
+      key-run scan (~24 WCL pts/profile saved). WCL-outage detection now keys
+      off the cheap reports30 list (M+ reports exist + empty timeline) instead
+      of reconstructed key runs. docs/abandoned-runs.md kept as design record
+      with a removal note. Verified live: 4 stat tiles, breakdown without the
+      factor, weights editor shows 10 factors.
+- [x] 2026-07-12 — LFG import overlay replaced with a status line BELOW the
+      compare cards (spinner + "Importing N players from LFG — cards fill in
+      as each player settles"); the cards stay visible and usable during the
+      import. Verified live mid-import via a synthesized paste event.
+- [x] 2026-07-12 — Compare "Group by role" toggle switch: cards sort into
+      Tanks / Healers / DPS sections (underlined color-coded headlines with
+      counts; unknown-role and realm-unresolved cards get a trailing section),
+      best recommendation first within each group, unscored cards keep add
+      order at the end. Premade LFG parties are broken up into their role
+      groups (dealer's choice — the paste parser already flattens parties, so
+      no group identity exists to preserve). Verified live: TANKS 1 / DPS 3,
+      87→84→83 ordering, toggle off restores the flat add-order grid.
+- [x] 2026-07-12 — Role tint on compare cards, always on regardless of the
+      toggle: a subtle top-down gradient (sky tank / emerald healer / red DPS)
+      over the card background, present on loading skeletons too as soon as
+      the role is known. Verified live in both flat and grouped modes.
+- [x] 2026-07-12 — Compare loading cards now mirror the loaded layout: real
+      name + role chip + spec/realm line as soon as the character resolves
+      (skeleton lines before that), hero-number placeholder with the
+      "recommendation" label, 7 label/value stat-row skeletons, and the
+      "Crunching…" note at the bottom. Verified live during an LFG import.
+
 - [x] 2026-07-12 — Changelog v2: entries are accordions (latest expanded with a
       CURRENT badge, older folded with change counts, chevron toggles);
       versions 0.0.1–0.0.4 backfilled from the real commit history as

@@ -5,6 +5,7 @@ import { parseColorText, scoreColor } from '@shared/wow'
 import { isTimed } from '@shared/analysis/reliability'
 import type { LevelParseStats } from '@shared/analysis/dungeons'
 import { levelParseStats } from '@shared/analysis/dungeons'
+import { ABANDONED_RUNS_ENABLED } from '@shared/flags'
 import { fmtDuration, fmtPct, fmtRelative } from '../../format'
 import { useAnalysis } from '../../hooks/useAnalysis'
 import { useFightStats } from '../../hooks/queries'
@@ -153,7 +154,7 @@ export function MythicPlusTab({ charKey }: { charKey: CharacterKey }): React.JSX
   if (rio.isLoading)
     return (
       <div className="space-y-3">
-        <StatRowSkeleton count={5} />
+        <StatRowSkeleton count={ABANDONED_RUNS_ENABLED ? 5 : 4} />
         <TableCardSkeleton rows={8} />
         <TableCardSkeleton rows={6} />
       </div>
@@ -202,7 +203,11 @@ export function MythicPlusTab({ charKey }: { charKey: CharacterKey }): React.JSX
       {wclDegraded && <WclOutageNotice className="rise rise-1" />}
 
       {/* headline stats — season score lives in the header, not repeated here */}
-      <div className="rise rise-1 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+      <div
+        className={`rise rise-1 grid grid-cols-2 gap-3 sm:grid-cols-3 ${
+          ABANDONED_RUNS_ENABLED ? 'lg:grid-cols-5' : 'lg:grid-cols-4'
+        }`}
+      >
         <Stat
           label="Best Avg Parse"
           help="Mean of each dungeon's best Warcraft Logs parse at its peak logged key level — the same construction as the WCL character page's top box (percentile vs the same key level)."
@@ -274,27 +279,30 @@ export function MythicPlusTab({ charKey }: { charKey: CharacterKey }): React.JSX
                 : 'needs logged peak keys'
           }
         />
-        <Stat
-          label="Abandon Rate"
-          help="Keystone runs reconstructed from recent Warcraft Logs reports: a key whose report never reaches a completion for that dungeon+level counts as abandoned. Only logged runs can be judged — a log cut short looks identical to a group giving up."
-          value={keyRuns.isLoading ? <Skeleton className="h-6 w-14" /> : abandon ? fmtPct(abandon.abandonRate) : '—'}
-          color={
-            abandon
-              ? abandon.abandonRate <= 0.1
-                ? '#34d399'
-                : abandon.abandonRate <= 0.25
-                  ? '#e8b64a'
-                  : '#f87171'
-              : undefined
-          }
-          sub={
-            keyRuns.isLoading
-              ? 'scanning logs…'
-              : abandon
-                ? `${abandon.abandoned}/${abandon.totalRuns} logged keys`
-                : 'needs logged runs'
-          }
-        />
+        {/* WIP feature, flag-disabled — see shared/flags.ts */}
+        {ABANDONED_RUNS_ENABLED && (
+          <Stat
+            label="Abandon Rate"
+            help="Keystone runs reconstructed from recent Warcraft Logs reports: a key whose report never reaches a completion for that dungeon+level counts as abandoned. Only logged runs can be judged — a log cut short looks identical to a group giving up."
+            value={keyRuns.isLoading ? <Skeleton className="h-6 w-14" /> : abandon ? fmtPct(abandon.abandonRate) : '—'}
+            color={
+              abandon
+                ? abandon.abandonRate <= 0.1
+                  ? '#34d399'
+                  : abandon.abandonRate <= 0.25
+                    ? '#e8b64a'
+                    : '#f87171'
+                : undefined
+            }
+            sub={
+              keyRuns.isLoading
+                ? 'scanning logs…'
+                : abandon
+                  ? `${abandon.abandoned}/${abandon.totalRuns} logged keys`
+                  : 'needs logged runs'
+            }
+          />
+        )}
         <Stat
           label="Keys This Week"
           help="Count of this week's highest runs reported by Raider.IO. Only the runs its API exposes — real totals can be higher."

@@ -64,9 +64,9 @@ export function playerTags(
       })
   }
 
-  // NOTE: no abandon-based tags — the WCL-report reconstruction is too
-  // incomplete a dataset to badge a player with (stat stays visible elsewhere,
-  // clearly labeled "logged runs only").
+  // NOTE: no abandon-based tags — the abandoned-runs feature is WIP and
+  // flag-disabled (the WCL-report reconstruction covers logged runs only, too
+  // incomplete a dataset to badge a player with; see docs/abandoned-runs.md).
 
   if (trend && trend.count >= 10) {
     if (trend.overallAvg >= 75)
