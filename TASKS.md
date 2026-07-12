@@ -10,6 +10,78 @@ items to **Done** with a date, and note anything learned in CLAUDE.md's session 
 
 ## Done
 
+- [x] 2026-07-12 — Changelog v2: entries are accordions (latest expanded with a
+      CURRENT badge, older folded with change counts, chevron toggles);
+      versions 0.0.1–0.0.4 backfilled from the real commit history as
+      user-facing summaries; logo reverted to the W tile with a much subtler
+      glow (swords read generic-fantasy + glow was excessive). Verified live.
+- [x] 2026-07-12 — Changelog system: src/shared/changelog.ts (entries newest
+      first, APP_VERSION derived from the top entry, starting at 0.0.5),
+      "v0.0.5 · Changelog" footer at the bottom of the sidebar opening a modal
+      (backdrop + Escape/X close), package.json synced to 0.0.5, and a
+      maintenance rule added to CLAUDE.md (every behavior-changing session
+      appends an entry + bumps the patch version). Verified live.
+- [x] 2026-07-12 — LFG paste refinements: `group` members are skipped (your own
+      party — only `queue` becomes cards; group-only pastes yield nothing);
+      role badge moved inline next to the card name; compare cards show the
+      spec-signature metric (Ebon Might / Stars per Meta, parse-colored) as a
+      stats row — the generic Active Time proxy is deliberately not shown.
+      Verified live: group+queue paste made exactly 3 cards, Iari excluded.
+- [x] 2026-07-12 — Compare/metric polish: role chip (TANK sky / HEALER emerald /
+      DPS red) on every compare card; LFG import overlay re-anchored to a
+      non-scrolling wrapper so it covers the viewport at any scroll position
+      (verified mid-import while scrolled to the bottom); spec-metric table
+      cells color-graded with the parse gradient driven by the SAME curves
+      Statistics uses — Stars/Meta top tier now 4.5+ (was 5), Ebon Might 90%+,
+      Active Time deliberately uncolored. Verified live on Subaruu
+      (4.5/4.6 orange · 4.3/4.1 purple).
+- [x] 2026-07-12 — UI polish round after the icons landed: global cursor fix
+      (Tailwind v4 dropped the default pointer on <button> — one CSS rule for
+      buttons/[role=button]/links covers recents, favorites and every icon);
+      profile name row now ONE vertically-centered line (items-center, the old
+      items-baseline + translate hacks floated icons above the text); ↻ fix —
+      the spinner cleared instantly because fetching hits 0 between
+      invalidation and refetch start (refresh DID work, it just looked dead) →
+      1.5s grace window, verified spinning mid-refetch; table link icons moved
+      to a fixed-width gutter BEFORE dungeon names so they column-align;
+      Comments Post button moved under the textarea (right-aligned); sidebar
+      logo is now a Swords icon with a soft gold glow instead of the "W".
+- [x] 2026-07-12 — Real icons via lucide-react (inline SVG, CSP-safe): sort
+      chevrons, table ExternalLink, Star/Ban/RotateCw in the header, Crown/
+      MessageSquare/Ban/X on compare cards, sidebar Star/Ban/Settings-gear/
+      region ChevronDown, Menu/X hamburger, Check/X/ArrowRight in Import,
+      X in Comments, Loader2 spinner. All emoji glyphs gone.
+- [x] 2026-07-12 — Global LFG paste-to-compare: Ctrl+V anywhere parses the
+      raider.io LFG export (shared/lfg.ts — "{count}-{Name}-{realm-slug}",
+      first-two-dashes split so hyphenated realms survive, nested arrays =
+      parties, region field, dedupe; 4 unit tests), merges everyone into
+      Compare and switches view with an "Importing N players from LFG" overlay
+      that dismisses when queries settle (60s hard cap). Verified live with
+      the user's 11-player sample: all cards created + populated. Image pastes
+      still go to ImportView's OCR handler; Import page now mentions the
+      magnifying-glass → Ctrl+V flow.
+- [x] 2026-07-12 — Compare card cap removed (was a silent 6-card refusal);
+      11+ cards verified live.
+- [x] 2026-07-12 — Per-spec defining-stat column + "Spec Metric" ranking factor
+      (weight 8): Augmentation → Ebon Might uptime (Buffs-table union uptime ≈
+      the Aug's own windows; Fazo 84–95% live), Devourer → Collapsing Stars per
+      Void Metamorphosis window (player's own star casts ÷ meta windows —
+      the REAL meta aura is the same-named entry with the longest avg duration
+      per use, verified vs a 1027-use tick aura; Subaruu 4.1–4.6 live), all
+      other specs → active-time share (casting uptime, the universal skill
+      proxy). Data rides the existing per-fight query (now + Casts/Buffs/fights
+      sub-queries, cache key fightStats5, 30d); column header adapts per spec;
+      nulls are excluded everywhere (never fabricated). 5 new tests incl.
+      live-JSON-shaped fixtures.
+- [x] 2026-07-12 — Render persistence: server honors DATA_DIR env; render.yaml
+      documents the paid-disk mount (/var/data) — free tier disks don't exist,
+      so DEPLOY.md states that honestly (ephemeral on free, persistent via
+      Starter + disk).
+- [x] 2026-07-12 — Settings "Reset database": full wipe (cache + comments +
+      favorites + blacklist + recents + settings) behind a confirm whose button
+      is disabled with a live countdown ("Confirm in 5…4…"); verified live at
+      "Confirm in 4…" then cancelled.
+
 - [x] 2026-07-12 — Deploy prep for showing friends (InfinityFree can't run
       Node — static/PHP only): render.yaml blueprint (free tier, Node 24
       pinned for node:sqlite, ELECTRON_SKIP_BINARY_DOWNLOAD, HOST=0.0.0.0,

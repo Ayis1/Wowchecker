@@ -27,6 +27,8 @@ export interface RankingInputs {
   bracketProfile?: BracketProfile | null
   /** spread of parses within 2 levels of each dungeon's peak */
   peakConsistency?: PeakConsistency | null
+  /** spec-defining stat averaged over peak fights (header names the metric) */
+  specMetric?: { header: string; source: string; display: string; normalized: number; fights: number } | null
   now?: number
 }
 
@@ -162,6 +164,19 @@ const FACTORS: FactorSpec[] = [
         explanation: `${parts.join(', ')} across ${b.total} dungeon best parses.`
       }
     }
+  },
+  {
+    key: 'specMetric',
+    label: 'Spec Metric',
+    source:
+      'The spec-defining stat, measured on the best peak-key log of each dungeon: Ebon Might uptime for Augmentation, Collapsing Stars per Meta for Devourers, active-time share for everyone else. Normalized per metric; needs 3+ measurable logs.',
+    compute: ({ specMetric: s }) =>
+      !s
+        ? { value: null, explanation: 'No spec metric measurable from the logged peak fights.' }
+        : {
+            value: clamp(s.normalized),
+            explanation: `${s.header}: ${s.display} averaged over ${s.fights} peak-key logs.`
+          }
   },
   {
     key: 'bestKeyDeaths',

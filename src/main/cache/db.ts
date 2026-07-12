@@ -256,6 +256,15 @@ export class Store {
     return Number(res.changes)
   }
 
+  /** FULL reset: cache, comments, favorites, blacklist, recents AND settings. */
+  resetAll(): void {
+    this.db.exec(
+      'DELETE FROM api_cache; DELETE FROM comments; DELETE FROM favorites; ' +
+        'DELETE FROM blacklist; DELETE FROM recent_searches; DELETE FROM settings;'
+    )
+    this.refreshedAt.clear()
+  }
+
   // --- recent searches ---
   addRecentSearch(entry: RecentSearch): void {
     const id = `${entry.region}/${entry.realm}/${entry.name}`

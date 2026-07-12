@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Ban } from 'lucide-react'
 import { useQuery } from '@tanstack/react-query'
 import type { CharacterKey, CharSearchResult, Region } from '@shared/types'
 import { CLASS_COLORS } from '@shared/wow'
@@ -136,7 +137,9 @@ export function CharacterTypeahead({
                 } ${listed ? 'bg-red-500/[0.07]' : ''}`}
               >
                 {listed && (
-                  <span title="Blacklisted" className="shrink-0 text-[10px] text-red-400">⛔</span>
+                  <span title="Blacklisted" className="shrink-0 text-red-400">
+                    <Ban className="h-3 w-3" strokeWidth={2.5} />
+                  </span>
                 )}
                 <span
                   className="truncate text-[12.5px] font-medium"

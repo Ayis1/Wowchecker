@@ -9,6 +9,11 @@ OP.GG-style WoW Mythic+ scouting desktop app. Electron 43 + React 19 + TS + Tail
   read TASKS.md, do the top unchecked item(s), check them off, and add a line to the
   session log below. Ask only if a task is genuinely ambiguous.
 - Keep this file lean; append one short bullet per work session to the log.
+- **Changelog (user-facing)**: every session that changes app behavior must add
+  ONE entry on top of `src/shared/changelog.ts` — bump the patch version
+  (0.0.5 → 0.0.6 → …), date it, and write short bullets a USER understands
+  (features/fixes, not internals). Keep `package.json` "version" equal to
+  `CHANGELOG[0].version`. Docs/backlog-only sessions don't bump.
 - A Stop hook (.claude/settings.json) blocks ending the session while src/scripts/tests/
   package.json are newer than CLAUDE.md — append the session-log bullet LAST so the
   check passes. Sessions without code changes are exempt.
@@ -42,6 +47,67 @@ OP.GG-style WoW Mythic+ scouting desktop app. Electron 43 + React 19 + TS + Tail
 
 ## Session log (newest first)
 
+- **2026-07-12 (32)**: Changelog accordions (latest open + CURRENT badge,
+  older folded w/ change counts); 0.0.1–0.0.4 backfilled from git history as
+  user-facing bullets (initial → comments/OCR → outage armor/refresh →
+  ranking rework); logo back to the W tile with faint glow (user disliked the
+  swords + heavy glow). Follow-up polish: modal 560→760px, entry gap → mb-6,
+  accordion borders removed, hover transitions → duration-300, open/close
+  animated via the grid-rows-[0fr→1fr] trick (animates both ways, no height
+  measuring — reusable pattern). 54 tests + typecheck green.
+- **2026-07-12 (31)**: Changelog shipped: src/shared/changelog.ts (CHANGELOG
+  newest-first + APP_VERSION), sidebar footer button → modal, package.json →
+  0.0.5, maintenance rule added to the Workflow section above (bump patch +
+  add user-facing entry every behavior-changing session; keep package.json in
+  sync). v0.0.5 entry covers today's batch. Live-verified. 54 tests green.
+- **2026-07-12 (30)**: LFG paste parses QUEUE only (group = paster's own party;
+  group-only paste → null; tests updated, 54 total). Compare cards: role badge
+  inline beside the name; new spec-metric stats row (specMetric.display colored
+  by parseColorText(normalized), shown only when specDef.colored — activity
+  stays off cards). Live-verified: 3-card paste with group member excluded,
+  "Stars / Meta 4.4" + "Ebon Might 88%" rows rendering. Typecheck green.
+- **2026-07-12 (29)**: Compare role chips (c.role tank/healer/dps color-coded);
+  LFG overlay moved OUT of the scrolling <main> into a relative wrapper
+  (absolute inset-0 inside a scroller only covers the first viewport — anchor
+  overlays to a non-scrolling parent); spec-metric cells use
+  parseColorText(def.normalize(v)) with a per-def `colored` flag (stars top
+  4.5, EM top 90%, activity uncolored). All live-verified incl. overlay while
+  scrolled. 53 tests + typecheck green.
+- **2026-07-12 (28)**: Post-icons polish, all live-verified. KEY FACT: Tailwind
+  v4 does NOT give <button> a pointer cursor — global rule added in main.css
+  (button:not(:disabled), [role=button], a). Header name row → items-center
+  (baseline+translate hacks removed). ↻ "looked broken": useIsFetching hits 0
+  in the invalidate→refetch gap so the manual spinner died instantly — fixed
+  with a 1.5s grace window in useRefreshCharacter (refresh itself always
+  worked). Table ExternalLink icons → fixed w-4 gutter before dungeon names
+  (column-aligned). Comments Post under the textarea. Sidebar logo → lucide
+  Swords in the gold tile. 53 tests + typecheck green.
+- **2026-07-12 (27)**: Cleared all 7 backlog tasks, all live-verified. Icons →
+  lucide-react everywhere (emoji gone). LFG paste: shared/lfg.ts parser (split
+  "{count}-{Name}-{realm-slug}" on first two dashes; nested arrays = parties),
+  App-level paste listener + "Importing N players" overlay keyed off
+  useIsFetching (2.5s min, 60s cap); compare 6-card cap removed (11 verified).
+  Spec Metric: parseFightExtras in warcraftlogs.ts pulls Casts/Buffs/fights per
+  peak fight (cache fightStats5) — LIVE FACTS: Casts entries are per-player
+  with total/activeTime but abilities CAPPED AT TOP-5; Buffs data.auras are
+  group-wide unions with totalUptime/totalUses; "Void Metamorphosis" appears
+  twice — real meta windows = same-named aura with LONGEST avg duration/use;
+  Ebon Might union ≈ the Aug's own uptime. specMetric.ts maps Augmentation→EM%
+  (50→0/90→100), Devourer→stars per meta (2→0/5→100), rest→active-time share
+  (75→0/93→100); factor weight 8; adaptive table column. DB reset channel
+  app:db:reset + countdown confirm; DATA_DIR env for Render paid-disk
+  persistence. GOTCHA: same-value location.hash writes fire no hashchange —
+  bounce through '#x' when driving deep links via CDP. 53 tests + typecheck
+  green.
+- **2026-07-12 (26)**: Backlog triage only — 7 user tasks added to TASKS.md:
+  real icon package replacing all emoji glyphs; global Ctrl+V of raider.io
+  LFG-export JSON → compare cards (format "{count}-{Name}-{realm-slug}",
+  nested arrays = parties, loading screen for big imports); remove Compare's
+  6-card cap; Import-page hint for the paste flow; per-spec defining-stat
+  table column (Aug: Ebon Might uptime, Devourer: stars/meta, research the
+  rest) feeding Statistics with per-spec curves; Render SQLite persistence
+  across redeploys; Settings full-DB reset with 5s-countdown confirm.
+  No app code changed.
 - **2026-07-12 (25)**: Render deploy prep (user's InfinityFree site can't run
   Node). render.yaml (free plan; NODE_VERSION 24.4.1 — node:sqlite needs 23+;
   ELECTRON_SKIP_BINARY_DOWNLOAD=1 since the web build never launches Electron;

@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
+import { ChevronDown, ChevronUp } from 'lucide-react'
 import type { ApiError } from '@shared/types'
 import { ApiFailure } from '../api'
 
@@ -120,9 +121,14 @@ export function SortTh<K extends string>({
         }`}
       >
         {label}
-        <span className={`text-[8px] ${active ? '' : 'opacity-0'}`}>
-          {active && sort!.dir === 'asc' ? '▲' : '▼'}
-        </span>
+        {active && sort!.dir === 'asc' ? (
+          <ChevronUp className="h-3 w-3 shrink-0 self-center" strokeWidth={2.5} />
+        ) : (
+          <ChevronDown
+            className={`h-3 w-3 shrink-0 self-center ${active ? '' : 'opacity-0'}`}
+            strokeWidth={2.5}
+          />
+        )}
       </button>
     </th>
   )

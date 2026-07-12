@@ -492,6 +492,69 @@ const FIGHT_STATS_TTL = 30 * 86_400 // fights are immutable once logged
 interface WclTableJson {
   data?: {
     entries?: unknown[]
+    auras?: unknown[]
+    totalTime?: number
+  }
+}
+
+interface CastsEntry {
+  name?: unknown
+  total?: unknown
+  activeTime?: unknown
+  abilities?: { name?: unknown; total?: unknown }[]
+}
+
+interface AuraEntry {
+  name?: unknown
+  totalUptime?: unknown
+  totalUses?: unknown
+}
+
+/**
+ * Spec-metric ingredients from the Casts + Buffs tables of one fight
+ * (verified against live report JSON on this server):
+ * - Casts entries are one per PLAYER (total, activeTime, top-5 abilities).
+ * - Buffs `data.auras` are group-wide unions: Ebon Might's union uptime ≈ the
+ *   Aug's own uptime (allies mirror the Aug's windows). "Void Metamorphosis"
+ *   appears twice — the real meta windows are the same-named aura with the
+ *   LONGEST average duration per use (the other is a sub-second tick aura).
+ * Exported for tests.
+ */
+export function parseFightExtras(
+  casts: WclTableJson | null | undefined,
+  buffs: WclTableJson | null | undefined,
+  fightMs: number | null,
+  player: string
+): Pick<WclFightStats, 'fightMs' | 'activeMs' | 'casts' | 'emUptimePct' | 'stars' | 'metas'> {
+  const me = ((casts?.data?.entries ?? []) as CastsEntry[]).find((e) => sameName(e.name, player))
+  const auras = (buffs?.data?.auras ?? []) as AuraEntry[]
+  const totalTime = typeof buffs?.data?.totalTime === 'number' ? buffs.data.totalTime : fightMs
+
+  const em = auras
+    .filter((a) => typeof a.name === 'string' && a.name.toLowerCase() === 'ebon might')
+    .map((a) => (typeof a.totalUptime === 'number' ? a.totalUptime : 0))
+  const emUptimePct = em.length && totalTime ? Math.min(100, (Math.max(...em) / totalTime) * 100) : null
+
+  const metaWindows = auras
+    .filter((a) => typeof a.name === 'string' && /^void metamorphosis$/i.test(a.name))
+    .map((a) => ({
+      uses: typeof a.totalUses === 'number' ? a.totalUses : 0,
+      up: typeof a.totalUptime === 'number' ? a.totalUptime : 0
+    }))
+    .filter((a) => a.uses > 0)
+    .sort((a, b) => b.up / b.uses - a.up / a.uses)[0]
+
+  const starsAbility = me?.abilities?.find(
+    (a) => typeof a.name === 'string' && a.name.toLowerCase() === 'collapsing star'
+  )
+
+  return {
+    fightMs,
+    activeMs: typeof me?.activeTime === 'number' ? me.activeTime : null,
+    casts: typeof me?.total === 'number' ? me.total : null,
+    emUptimePct,
+    stars: typeof starsAbility?.total === 'number' ? starsAbility.total : null,
+    metas: metaWindows ? metaWindows.uses : null
   }
 }
 
@@ -555,8 +618,8 @@ export async function getFightStats(
     .map((f) => ({ code: f.reportCode.replace(/[^a-zA-Z0-9]/g, ''), fightId: f.fightId }))
 
   const cacheKey = (f: { code: string; fightId: number }): string =>
-    // v4: entries poisoned with zeros by the pre-nested-walk parser must not be served
-    `wcl:fightStats4:${f.code}:${f.fightId}:${key.name.toLowerCase()}`
+    // v5: adds Casts/Buffs-derived spec-metric extras to the cached shape
+    `wcl:fightStats5:${f.code}:${f.fightId}:${key.name.toLowerCase()}`
 
   const results = new Map<string, WclFightStats>()
   const misses: { code: string; fightId: number }[] = []
@@ -572,21 +635,36 @@ export async function getFightStats(
     const fields = misses
       .map(
         (f, i) => `f${i}: report(code: "${f.code}") {
+          fights(fightIDs: [${f.fightId}]) { startTime endTime }
           deaths: table(dataType: Deaths, fightIDs: [${f.fightId}])
           interrupts: table(dataType: Interrupts, fightIDs: [${f.fightId}])
+          casts: table(dataType: Casts, fightIDs: [${f.fightId}])
+          buffs: table(dataType: Buffs, fightIDs: [${f.fightId}])
         }`
       )
       .join('\n')
     const data = await gql<{
-      reportData: Record<string, { deaths?: WclTableJson; interrupts?: WclTableJson } | null>
+      reportData: Record<
+        string,
+        {
+          fights?: { startTime: number; endTime: number }[]
+          deaths?: WclTableJson
+          interrupts?: WclTableJson
+          casts?: WclTableJson
+          buffs?: WclTableJson
+        } | null
+      >
     }>(`query { reportData { ${fields} } }`, {}, `Fight stats for "${key.name}"`)
     misses.forEach((f, i) => {
       const rep = data.reportData[`f${i}`]
+      const fight = rep?.fights?.[0]
+      const fightMs = fight ? fight.endTime - fight.startTime : null
       const stats: WclFightStats = {
         reportCode: f.code,
         fightId: f.fightId,
         deaths: countDeaths(rep?.deaths, key.name),
-        interrupts: countInterrupts(rep?.interrupts, key.name)
+        interrupts: countInterrupts(rep?.interrupts, key.name),
+        ...parseFightExtras(rep?.casts, rep?.buffs, fightMs, key.name)
       }
       // Only cache when the report actually answered with both tables — a null
       // report/table (private, deleted, WCL hiccup) would otherwise write 0/0

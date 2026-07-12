@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Ban, RotateCw, Star } from 'lucide-react'
 import type { CharacterKey, CharacterSummary, RankingResult, RioProfile } from '@shared/types'
 import type { PlayerTag } from '@shared/analysis/tags'
 import { CLASS_COLORS, scoreColor } from '@shared/wow'
@@ -192,7 +193,9 @@ export function PlayerHeader({
           </div>
         )}
         <div>
-          <div className="flex items-baseline gap-2.5">
+          {/* one vertically-centered row: name · realm · action icons — the old
+              items-baseline + translate hacks floated the icons above the text */}
+          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
             <h1
               onClick={copyName}
               title="Click to copy the character name"
@@ -220,11 +223,11 @@ export function PlayerHeader({
                 })
               }
               title={isFav ? 'Remove from favorites' : 'Add to favorites'}
-              className={`translate-y-[-1px] text-lg leading-none transition-colors ${
+              className={`flex items-center leading-none transition-colors ${
                 isFav ? 'text-gold-400' : 'text-zinc-600 hover:text-zinc-400'
               }`}
             >
-              {isFav ? '★' : '☆'}
+              <Star className="h-[17px] w-[17px]" fill={isFav ? 'currentColor' : 'none'} />
             </button>
             <span className="relative">
               <button
@@ -242,11 +245,11 @@ export function PlayerHeader({
                   })
                 }}
                 title={`${listed ? 'Remove from blacklist' : 'Blacklist this player'} · shift+click to comment`}
-                className={`translate-y-[-1px] text-[15px] leading-none transition-colors ${
+                className={`flex items-center leading-none transition-colors ${
                   listed ? 'text-red-400' : 'text-zinc-600 hover:text-red-400/70'
                 }`}
               >
-                ⛔
+                <Ban className="h-[15px] w-[15px]" strokeWidth={2.25} />
               </button>
               {quickComment && (
                 <QuickComment
@@ -260,11 +263,11 @@ export function PlayerHeader({
               onClick={refresh}
               disabled={refreshing}
               title="Refresh character data — refetches every source, bypassing the cache"
-              className={`translate-y-[-1px] text-[15px] leading-none transition-colors ${
-                refreshing ? 'animate-spin cursor-default text-gold-400' : 'text-zinc-600 hover:text-gold-300'
+              className={`flex items-center leading-none transition-colors ${
+                refreshing ? 'cursor-default text-gold-400' : 'text-zinc-600 hover:text-gold-300'
               }`}
             >
-              ↻
+              <RotateCw className={`h-[15px] w-[15px] ${refreshing ? 'animate-spin' : ''}`} />
             </button>
             {listed && (
               <span className="rounded border border-red-500/40 bg-red-500/10 px-1.5 py-px font-display text-[9.5px] font-bold tracking-[0.14em] text-red-400 uppercase">

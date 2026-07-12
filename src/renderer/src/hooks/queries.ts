@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useIsFetching, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type {
   BlacklistedPlayer,
@@ -134,6 +134,7 @@ export function useRefreshCharacter(key: CharacterKey | null) {
   // the ↻ spinner is MANUAL-only: it turns on when the user clicks and off once
   // the triggered refetches settle — ordinary profile-open loading must not spin
   const [active, setActive] = useState(false)
+  const startedRef = useRef(0)
   const fetching = useIsFetching({
     predicate: (q) => id != null && q.queryKey.includes(id)
   })
@@ -143,13 +144,23 @@ export function useRefreshCharacter(key: CharacterKey | null) {
       qc.invalidateQueries({ predicate: (q) => id != null && q.queryKey.includes(id) })
   })
   useEffect(() => {
-    if (active && !refresh.isPending && fetching === 0) setActive(false)
+    if (!active || refresh.isPending || fetching > 0) return
+    // fetching hits 0 in the gap between invalidation and the refetches
+    // actually starting — without a grace window the spinner died instantly
+    // and the refresh looked broken even though it worked in the background
+    const started = startedRef.current
+    const wait = Math.max(100, 1500 - (Date.now() - started))
+    const t = setTimeout(() => {
+      if (startedRef.current === started) setActive(false)
+    }, wait)
+    return () => clearTimeout(t)
   }, [active, refresh.isPending, fetching])
   // switching characters cancels any leftover spin
   useEffect(() => setActive(false), [id])
   return {
     refresh: () => {
       if (id) {
+        startedRef.current = Date.now()
         setActive(true)
         refresh.mutate()
       }

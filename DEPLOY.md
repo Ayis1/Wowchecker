@@ -33,6 +33,16 @@ cloudflared tunnel --url http://127.0.0.1:8787
 
 Prints a public https URL that works while your PC runs.
 
+## Persisting the database across redeploys
+
+The free tier cannot persist files — Render disks require the Starter plan
+(~$7/mo). When you upgrade: add a 1 GB disk mounted at `/var/data` (the
+commented block in `render.yaml`) and set env `DATA_DIR=/var/data`. The
+SQLite DB (cache + comments/favorites/blacklist) then survives restarts and
+redeploys, and Settings → **Reset database** (5-second-countdown confirm) is
+the manual wipe switch. On the free tier the reset button still works — it
+just also happens automatically whenever the service restarts.
+
 ## If it outgrows demos
 
 Oracle Cloud "Always Free" VM (never sleeps, real disk so data persists):

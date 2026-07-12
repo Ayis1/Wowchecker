@@ -31,6 +31,14 @@
   color-scheme: dark;
 }
 
+/* Tailwind v4 dropped the default pointer on buttons — every clickable
+   (buttons, role=button spans, links) must read as clickable. */
+button:not(:disabled),
+[role='button'],
+a {
+  cursor: pointer;
+}
+
 html,
 body,
 #root {

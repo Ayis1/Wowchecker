@@ -1,5 +1,6 @@
 import { useMemo } from 'react'
-import type { CharacterKey, RioRun, WclRankTimelinePoint } from '@shared/types'
+import { ExternalLink } from 'lucide-react'
+import type { CharacterKey, RioRun, WclFightStats, WclRankTimelinePoint } from '@shared/types'
 import { parseColorText, scoreColor } from '@shared/wow'
 import { isTimed } from '@shared/analysis/reliability'
 import type { LevelParseStats } from '@shared/analysis/dungeons'
@@ -74,12 +75,12 @@ interface ScoutRow {
   offLevel: boolean
   bestPoint: WclRankTimelinePoint | null
   url: string | null
-  /** deaths/interrupts in the linked best-parse fight, once loaded */
-  fight: { deaths: number; interrupts: number } | null
+  /** full per-fight stats for the linked best-parse fight, once loaded */
+  fight: WclFightStats | null
 }
 
 export function MythicPlusTab({ charKey }: { charKey: CharacterKey }): React.JSX.Element {
-  const { rio, timeline, abandon, keyRuns, wclDegraded, bestParseAvg, bestKeyFights, fightStats: fightStatsQuery } =
+  const { rio, timeline, abandon, keyRuns, wclDegraded, bestParseAvg, bestKeyFights, specDef, fightStats: fightStatsQuery } =
     useAnalysis(charKey)
 
   // M+ timeline points grouped per dungeon for the scouting table join
@@ -120,9 +121,8 @@ export function MythicPlusTab({ charKey }: { charKey: CharacterKey }): React.JSX
   )
   const fightStats = useFightStats(rowFights.length ? charKey : null, rowFights)
   const scoutRows = useMemo<ScoutRow[]>(() => {
-    const m = new Map<string, { deaths: number; interrupts: number }>()
-    for (const s of fightStats.data ?? [])
-      m.set(`${s.reportCode}:${s.fightId}`, { deaths: s.deaths, interrupts: s.interrupts })
+    const m = new Map<string, WclFightStats>()
+    for (const s of fightStats.data ?? []) m.set(`${s.reportCode}:${s.fightId}`, s)
     return baseRows.map((r) => ({
       ...r,
       fight: r.bestPoint ? (m.get(`${r.bestPoint.reportCode}:${r.bestPoint.fightId}`) ?? null) : null
@@ -136,7 +136,8 @@ export function MythicPlusTab({ charKey }: { charKey: CharacterKey }): React.JSX
     best: (r) => r.stats?.best,
     consistency: (r) => r.stats?.consistency,
     deaths: (r) => r.fight?.deaths,
-    interrupts: (r) => r.fight?.interrupts
+    interrupts: (r) => r.fight?.interrupts,
+    spec: (r) => (r.fight ? specDef.compute(r.fight) : null)
   })
 
   const recentRuns = rio.data?.recentRuns ?? []
@@ -327,6 +328,7 @@ export function MythicPlusTab({ charKey }: { charKey: CharacterKey }): React.JSX
                 <SortTh label="Consistency" k="consistency" sort={scoutSort.sort} onSort={scoutSort.toggle} />
                 <SortTh label="Deaths" k="deaths" sort={scoutSort.sort} onSort={scoutSort.toggle} />
                 <SortTh label="Interrupts" k="interrupts" sort={scoutSort.sort} onSort={scoutSort.toggle} />
+                <SortTh label={specDef.header} k="spec" sort={scoutSort.sort} onSort={scoutSort.toggle} />
               </tr>
             </thead>
             <tbody className="selectable text-[12.5px]">
@@ -335,8 +337,8 @@ export function MythicPlusTab({ charKey }: { charKey: CharacterKey }): React.JSX
                 return (
                   <LogRow key={run.dungeon} url={url}>
                     <td className="py-2 text-zinc-300">
+                      <span className="mr-1 inline-flex w-4 align-middle">{url && <ExternalLink className="h-3 w-3 text-zinc-600" />}</span>
                       {run.dungeon}
-                      {url && <span className="ml-1.5 text-[10px] text-zinc-600">↗</span>}
                     </td>
                     <td
                       className="py-2 text-left font-display text-[15px] font-bold"
@@ -360,6 +362,33 @@ export function MythicPlusTab({ charKey }: { charKey: CharacterKey }): React.JSX
                     </td>
                     <td className="py-2 text-left">{fightCell(row, 'deaths')}</td>
                     <td className="py-2 text-left">{fightCell(row, 'interrupts')}</td>
+                    <td className="py-2 text-left">
+                      {(() => {
+                        if (!row.fight)
+                          return fightStats.isLoading && row.bestPoint ? (
+                            <Skeleton className="h-3.5 w-8" />
+                          ) : (
+                            <span className="text-zinc-600">—</span>
+                          )
+                        const v = specDef.compute(row.fight)
+                        return v == null ? (
+                          <span className="text-zinc-600">—</span>
+                        ) : (
+                          <span
+                            className="font-mono text-[13px] font-semibold"
+                            style={{
+                              // parse-style gradient driven by the SAME grading
+                              // curve Statistics uses (activity stays neutral)
+                              color: specDef.colored
+                                ? parseColorText(specDef.normalize(v))
+                                : '#d4d4d8'
+                            }}
+                          >
+                            {specDef.format(v)}
+                          </span>
+                        )
+                      })()}
+                    </td>
                   </LogRow>
                 )
               })}
@@ -372,7 +401,7 @@ export function MythicPlusTab({ charKey }: { charKey: CharacterKey }): React.JSX
       {/* recent runs */}
       <Card
         title="Recent Runs"
-        help="Most recent runs from the Raider.IO API. Rows with ↗ were matched to a Warcraft Logs report (same dungeon, level and time) — click to open the log."
+        help="Most recent runs from the Raider.IO API. Rows with a link icon were matched to a Warcraft Logs report (same dungeon, level and time) — click to open the log."
         className="rise rise-3"
       >
         {recentRuns.length === 0 ? (
@@ -397,8 +426,8 @@ export function MythicPlusTab({ charKey }: { charKey: CharacterKey }): React.JSX
                 return (
                   <LogRow key={`${run.completedAt}-${i}`} url={url}>
                     <td className="py-1.5 text-zinc-300">
+                      <span className="mr-1 inline-flex w-4 align-middle">{url && <ExternalLink className="h-3 w-3 text-zinc-600" />}</span>
                       {run.dungeon}
-                      {url && <span className="ml-1.5 text-[10px] text-zinc-600">↗</span>}
                     </td>
                     <td className="py-1.5 text-left font-mono font-semibold text-zinc-200">
                       +{run.mythicLevel}

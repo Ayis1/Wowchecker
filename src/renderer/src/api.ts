@@ -90,6 +90,7 @@ export const api = {
   refreshCharacter: (playerId: string) => call<void>('app:refreshCharacter', playerId),
   getCacheStats: () => call<{ rows: number; bytes: number }>('app:cache:stats'),
   clearCache: () => call<number>('app:cache:clear'),
+  resetDatabase: () => call<void>('app:db:reset'),
   getRecentSearches: () => call<RecentSearch[]>('app:recentSearches:get'),
   addRecentSearch: (entry: RecentSearch) => call<void>('app:recentSearches:add', entry),
   getFavorites: () => call<FavoritePlayer[]>('app:favorites:get'),

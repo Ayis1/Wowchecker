@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { ArrowRight, Check, X } from 'lucide-react'
 import { useQuery } from '@tanstack/react-query'
 import type { CharacterKey, Region } from '@shared/types'
 import type { OcrCandidate } from '@shared/ocr'
@@ -55,8 +56,8 @@ function ResolveCell({
         ? 'not found on this realm'
         : 'lookup failed'
     return (
-      <span className="text-[11px] text-red-400">
-        ✕ {msg} <span className="text-zinc-600">— excluded from Rank</span>
+      <span className="flex items-center gap-1 text-[11px] text-red-400">
+        <X className="h-3 w-3" /> {msg} <span className="text-zinc-600">— excluded from Rank</span>
       </span>
     )
   }
@@ -64,7 +65,7 @@ function ResolveCell({
   const score = p.scoresBySeason[0]?.scores.all ?? 0
   return (
     <span className="flex items-center gap-2 text-[12px]">
-      <span className="text-emerald-400">✓</span>
+      <Check className="h-3.5 w-3.5 text-emerald-400" />
       <span style={{ color: CLASS_COLORS[p.class] ?? '#d4d4d8' }}>
         {p.activeSpec} {p.class}
       </span>
@@ -116,7 +117,7 @@ function AutoResolveCell({
   if (single)
     return (
       <span className="flex items-center gap-2 text-[12px]">
-        <span className="text-emerald-400">✓</span>
+        <Check className="h-3.5 w-3.5 text-emerald-400" />
         <span style={{ color: CLASS_COLORS[single.className ?? ''] ?? '#d4d4d8' }}>
           {single.name}
         </span>
@@ -253,6 +254,11 @@ export function ImportView({
                 automatically, several offer a pick, and anything left can be resolved on the
                 Compare screen after ranking.
               </p>
+              <p className="mt-2 max-w-lg text-center text-[12px] leading-relaxed text-zinc-500">
+                Even faster: press the small magnifying glass at the bottom of raider.io's LFG
+                tool to copy all applicant data, then Ctrl+V it anywhere in the app (including
+                here) — every player becomes a compare card instantly, no OCR needed.
+              </p>
             </>
           )}
         </div>
@@ -270,7 +276,7 @@ export function ImportView({
               disabled={readyKeys.length + pendingNames.length < 1}
             >
               Rank {readyKeys.length + pendingNames.length}
-              {pendingNames.length > 0 && ` (${pendingNames.length} unresolved)`} →
+              {pendingNames.length > 0 && ` (${pendingNames.length} unresolved)`} <ArrowRight className="ml-1 inline h-3 w-3" />
             </Button>
           }
         >

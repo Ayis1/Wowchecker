@@ -109,6 +109,34 @@ function DataCacheCard(): React.JSX.Element {
   const stats = useQuery({ queryKey: ['cacheStats'], queryFn: api.getCacheStats })
   const [cleared, setCleared] = useState<number | null>(null)
   const [busy, setBusy] = useState(false)
+  // full-DB reset: confirm button is locked behind a live 5s countdown
+  const [resetOpen, setResetOpen] = useState(false)
+  const [countdown, setCountdown] = useState(5)
+  const [resetDone, setResetDone] = useState(false)
+
+  useEffect(() => {
+    if (!resetOpen || countdown <= 0) return
+    const t = setTimeout(() => setCountdown((c) => c - 1), 1000)
+    return () => clearTimeout(t)
+  }, [resetOpen, countdown])
+
+  const openReset = (): void => {
+    setResetOpen(true)
+    setCountdown(5)
+    setResetDone(false)
+  }
+
+  const doReset = async (): Promise<void> => {
+    setBusy(true)
+    try {
+      await api.resetDatabase()
+      qc.invalidateQueries()
+      setResetOpen(false)
+      setResetDone(true)
+    } finally {
+      setBusy(false)
+    }
+  }
 
   const clear = async (): Promise<void> => {
     setBusy(true)
@@ -153,6 +181,44 @@ function DataCacheCard(): React.JSX.Element {
         when a profile looks obviously wrong. Day-to-day you never need it — TTLs and the
         per-player ↻ button handle freshness.
       </p>
+
+      {/* danger zone: full wipe incl. comments/favorites/blacklist/settings */}
+      <div className="mt-4 border-t border-line pt-3">
+        {!resetOpen ? (
+          <div className="flex items-center justify-between gap-3">
+            <span className="text-[12px] text-zinc-500">
+              Reset database — wipes EVERYTHING: cache, comments, favorites, blacklist and
+              settings. Mainly for a hosted deployment that needs a clean slate.
+            </span>
+            <Button variant="danger" size="sm" onClick={openReset} disabled={busy}>
+              Reset database
+            </Button>
+          </div>
+        ) : (
+          <div className="pop flex items-center justify-between gap-3 rounded-md border border-red-500/30 bg-red-500/5 px-3 py-2">
+            <span className="text-[12px] text-red-300">
+              This deletes comments, favorites, blacklist and settings permanently. Sure?
+            </span>
+            <div className="flex shrink-0 items-center gap-2">
+              <Button variant="ghost" size="sm" onClick={() => setResetOpen(false)}>
+                Cancel
+              </Button>
+              <button
+                onClick={doReset}
+                disabled={countdown > 0 || busy}
+                className="rounded border border-red-500/50 bg-red-500/15 px-2.5 py-1 font-display text-[10px] font-bold tracking-[0.12em] text-red-300 uppercase transition-colors disabled:cursor-not-allowed disabled:border-line-strong disabled:bg-ink-800 disabled:text-zinc-600"
+              >
+                {countdown > 0 ? `Confirm in ${countdown}…` : busy ? 'Wiping…' : 'Confirm wipe'}
+              </button>
+            </div>
+          </div>
+        )}
+        {resetDone && (
+          <p className="mt-2 text-[11px] text-emerald-400">
+            Database reset — the app is back to a clean slate.
+          </p>
+        )}
+      </div>
     </Card>
   )
 }

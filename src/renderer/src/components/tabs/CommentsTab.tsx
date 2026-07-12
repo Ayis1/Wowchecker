@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { X } from 'lucide-react'
 import type { CharacterKey } from '@shared/types'
 import { fmtDateTime } from '../../format'
 import { playerId, useComments } from '../../hooks/queries'
@@ -26,7 +27,7 @@ export function CommentsTab({ charKey }: { charKey: CharacterKey }): React.JSX.E
         )
       }
     >
-      <div className="flex gap-2">
+      <div>
         <textarea
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
@@ -36,15 +37,17 @@ export function CommentsTab({ charKey }: { charKey: CharacterKey }): React.JSX.E
           placeholder="Anything worth remembering about this player — attitude, comms, how they handled a rough key… (Ctrl+Enter to post)"
           spellCheck={false}
           rows={2}
-          className="min-w-0 flex-1 resize-none rounded-md border border-line bg-ink-800 p-3 text-[13px] leading-relaxed text-zinc-200 placeholder:text-zinc-600 outline-none focus:border-gold-400/50"
+          className="w-full resize-none rounded-md border border-line bg-ink-800 p-3 text-[13px] leading-relaxed text-zinc-200 placeholder:text-zinc-600 outline-none focus:border-gold-400/50"
         />
-        <button
-          onClick={post}
-          disabled={!draft.trim() || adding}
-          className="self-end rounded bg-gold-400 px-3 py-1.5 font-display text-[10px] font-bold tracking-[0.14em] text-ink-950 uppercase disabled:bg-ink-700 disabled:text-zinc-600"
-        >
-          {adding ? 'Posting…' : 'Post'}
-        </button>
+        <div className="mt-2 flex justify-end">
+          <button
+            onClick={post}
+            disabled={!draft.trim() || adding}
+            className="rounded bg-gold-400 px-3 py-1.5 font-display text-[10px] font-bold tracking-[0.14em] text-ink-950 uppercase disabled:bg-ink-700 disabled:text-zinc-600"
+          >
+            {adding ? 'Posting…' : 'Post'}
+          </button>
+        </div>
       </div>
 
       <div className="mt-4">
@@ -67,7 +70,7 @@ export function CommentsTab({ charKey }: { charKey: CharacterKey }): React.JSX.E
                   title="Delete comment"
                   className="shrink-0 text-zinc-700 opacity-0 transition-opacity group-hover:opacity-100 hover:text-red-400"
                 >
-                  ✕
+                  <X className="h-3.5 w-3.5" />
                 </button>
               </li>
             ))}

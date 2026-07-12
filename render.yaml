@@ -2,6 +2,18 @@
 # Free tier: sleeps after ~15 idle minutes; filesystem is EPHEMERAL, so the
 # server-side SQLite (API cache + comments/favorites/blacklist) resets on
 # every restart/redeploy — fine for demos, not for real shared use.
+#
+# To PERSIST the DB across redeploys (needs the paid Starter plan — Render
+# disks aren't available on free), uncomment the disk block below and add
+#   - key: DATA_DIR
+#     value: /var/data
+# to envVars. The Settings → "Reset database" button then becomes the way to
+# wipe it manually.
+#
+#    disk:
+#      name: wowchecker-data
+#      mountPath: /var/data
+#      sizeGB: 1
 services:
   - type: web
     name: wowchecker

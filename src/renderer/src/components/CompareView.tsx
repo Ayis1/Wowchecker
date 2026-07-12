@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { Ban, Crown, MessageSquare, X } from 'lucide-react'
 import { useQuery } from '@tanstack/react-query'
 import type { CharacterKey } from '@shared/types'
 import { CLASS_COLORS, parseColorText, scoreColor } from '@shared/wow'
@@ -35,8 +36,19 @@ function CompareColumn({
   onOpen: () => void
   onOpenComments: () => void
 }): React.JSX.Element {
-  const { character, ranking, reliability, abandon, score, trend, wclMedian, bestParseAvg, settling } =
-    useAnalysis(charKey)
+  const {
+    character,
+    ranking,
+    reliability,
+    abandon,
+    score,
+    trend,
+    wclMedian,
+    bestParseAvg,
+    specDef,
+    specMetric,
+    settling
+  } = useAnalysis(charKey)
   const { toggleBlacklisted, isListed } = useBlacklist()
   const { hasComments } = useCommentedIds()
   const [quickComment, setQuickComment] = useState(false)
@@ -63,7 +75,7 @@ function CompareColumn({
       <div className="w-64 shrink-0 rounded-lg border border-line bg-ink-850 p-4">
         <div className="mb-2 flex justify-between text-[12px] text-zinc-400">
           <span className="font-mono">{charKey.name}-{charKey.realm}</span>
-          <button onClick={onRemove} className="text-zinc-600 hover:text-red-400">✕</button>
+          <button onClick={onRemove} className="text-zinc-600 hover:text-red-400"><X className="h-4 w-4" /></button>
         </div>
         <ErrorBox error={character.error} compact />
       </div>
@@ -84,8 +96,26 @@ function CompareColumn({
     >
       <div className="flex items-start justify-between">
         <button onClick={onOpen} className="text-left">
-          <div className="font-display text-lg font-bold leading-tight hover:underline" style={{ color: classColor }}>
-            {c.name}
+          <div className="flex items-center gap-1.5">
+            <span
+              className="font-display text-lg font-bold leading-tight hover:underline"
+              style={{ color: classColor }}
+            >
+              {c.name}
+            </span>
+            {c.role && (
+              <span
+                className={`rounded border px-1 py-px font-mono text-[9px] font-semibold uppercase ${
+                  c.role === 'tank'
+                    ? 'border-sky-400/30 bg-sky-400/10 text-sky-300'
+                    : c.role === 'healer'
+                      ? 'border-emerald-400/30 bg-emerald-400/10 text-emerald-300'
+                      : 'border-red-400/25 bg-red-400/10 text-red-300'
+                }`}
+              >
+                {c.role}
+              </span>
+            )}
           </div>
           <div className="text-[11px] text-zinc-500">
             {c.activeSpec} {c.className} · {c.realmName}
@@ -97,15 +127,19 @@ function CompareColumn({
               Blacklisted
             </span>
           ) : (
-            rank === 1 && <span title="Top pick" className="text-gold-400">♛</span>
+            rank === 1 && (
+              <span title="Top pick" className="text-gold-400">
+                <Crown className="h-4 w-4" fill="currentColor" />
+              </span>
+            )
           )}
           {hasComments(charKey) && (
             <button
               onClick={onOpenComments}
               title="Has comments — open them"
-              className="text-[13px] leading-none text-gold-400/80 hover:text-gold-300"
+              className="leading-none text-gold-400/80 hover:text-gold-300"
             >
-              💬
+              <MessageSquare className="h-3.5 w-3.5" fill="currentColor" strokeWidth={0} />
             </button>
           )}
           <span className="relative">
@@ -124,9 +158,9 @@ function CompareColumn({
                 })
               }}
               title={`${listed ? 'Remove from blacklist' : 'Blacklist this player'} · shift+click to comment`}
-              className={`text-[13px] leading-none ${listed ? 'text-red-400' : 'text-zinc-600 hover:text-red-400/70'}`}
+              className={`leading-none ${listed ? 'text-red-400' : 'text-zinc-600 hover:text-red-400/70'}`}
             >
-              ⛔
+              <Ban className="h-3.5 w-3.5" strokeWidth={2.25} />
             </button>
             {quickComment && (
               <QuickComment
@@ -136,7 +170,7 @@ function CompareColumn({
               />
             )}
           </span>
-          <button onClick={onRemove} className="text-zinc-600 hover:text-red-400">✕</button>
+          <button onClick={onRemove} className="text-zinc-600 hover:text-red-400"><X className="h-4 w-4" /></button>
         </div>
       </div>
 
@@ -167,6 +201,19 @@ function CompareColumn({
             {bestParseAvg != null ? bestParseAvg.toFixed(0) : '—'}
           </dd>
         </div>
+        {/* spec-signature metric (EM uptime, stars/meta) — the generic
+            active-time proxy is deliberately not shown on cards */}
+        {specMetric && specDef.colored && (
+          <div className="flex justify-between" title={specDef.source}>
+            <dt className="text-zinc-500">{specMetric.header}</dt>
+            <dd
+              className="font-mono font-semibold"
+              style={{ color: parseColorText(specMetric.normalized) }}
+            >
+              {specMetric.display}
+            </dd>
+          </div>
+        )}
         <div className="flex justify-between">
           <dt className="text-zinc-500">M+ score</dt>
           <dd className="font-mono font-semibold" style={{ color: score != null ? scoreColor(score) : undefined }}>
@@ -274,7 +321,7 @@ function PendingCard({
           <div className="font-display text-lg font-bold leading-tight text-zinc-200">{name}</div>
           <div className="text-[11px] text-amber-400">realm unresolved</div>
         </div>
-        <button onClick={onRemove} className="text-zinc-600 hover:text-red-400">✕</button>
+        <button onClick={onRemove} className="text-zinc-600 hover:text-red-400"><X className="h-4 w-4" /></button>
       </div>
 
       <div className="mt-3 space-y-2">
@@ -346,10 +393,11 @@ export function CompareView({
   const [scores, setScores] = useState<Record<string, number>>({})
 
   // functional update: rapid adds (e.g. clicking several recents) must not
-  // clobber each other via a stale `keys` closure
+  // clobber each other via a stale `keys` closure. No card cap — LFG imports
+  // can bring 15+ applicants; the grid wraps and queries are cached/deduped.
   const add = (k: CharacterKey): void => {
     setKeys((prev) =>
-      prev.some((x) => playerId(x) === playerId(k)) || prev.length >= 6 ? prev : [...prev, k]
+      prev.some((x) => playerId(x) === playerId(k)) ? prev : [...prev, k]
     )
   }
 

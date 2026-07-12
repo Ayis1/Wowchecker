@@ -6,6 +6,7 @@ import { bracketMix, peakBestParses, peakConsistency } from '@shared/analysis/du
 import { computeReliability, mergeVisibleRuns } from '@shared/analysis/reliability'
 import { mean, median, parseTrend } from '@shared/analysis/trends'
 import { computeRanking } from '@shared/analysis/ranking'
+import { specMetricAvg, specMetricFor } from '@shared/analysis/specMetric'
 import { generateSummary } from '@shared/analysis/summary'
 import { playerTags } from '@shared/analysis/tags'
 import {
@@ -105,6 +106,18 @@ export function useAnalysis(charKey: CharacterKey | null) {
     // bracket mix over the 8 per-dungeon best parses only (not every repeat)
     const bracketProfile = peakBest?.length ? bracketMix(peakBest) : null
     const peakCons = timeline.data ? peakConsistency(timeline.data) : null
+    // spec-defining stat over the same peak fights (EM uptime / stars per meta / active time)
+    const specDef = specMetricFor(character.data?.activeSpec)
+    const specAvg = fightStats.data?.length ? specMetricAvg(specDef, fightStats.data) : null
+    const specMetric = specAvg
+      ? {
+          header: specDef.header,
+          source: specDef.source,
+          display: specDef.format(specAvg.avg),
+          normalized: specDef.normalize(specAvg.avg),
+          fights: specAvg.fights
+        }
+      : null
     const ranking = computeRanking(
       {
         mythicPlusScore: score,
@@ -114,7 +127,8 @@ export function useAnalysis(charKey: CharacterKey | null) {
         parseTrend: trend,
         bestKeyFights,
         bracketProfile,
-        peakConsistency: peakCons
+        peakConsistency: peakCons,
+        specMetric
       },
       weights ?? DEFAULT_WEIGHTS
     )
@@ -136,7 +150,7 @@ export function useAnalysis(charKey: CharacterKey | null) {
       peakConsistency: peakCons,
       role: character.data?.role ?? null
     })
-    return { reliability, abandon, trend, score, wclMedian, bestParseAvg, bestKeyFights, ranking, summary, tags }
+    return { reliability, abandon, trend, score, wclMedian, bestParseAvg, bestKeyFights, specDef, specMetric, ranking, summary, tags }
   }, [visibleRuns, keyRuns.data, timeline.data, rio.data, peakBest, fightStats.data, weights, character.data, metrics.label])
 
   // true while ANY data source is still on its first load — ranking/summary

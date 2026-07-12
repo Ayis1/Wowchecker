@@ -174,6 +174,18 @@ export interface WclFightStats {
   deaths: number
   /** interrupts the character landed in this fight */
   interrupts: number
+  /** fight length in ms (fights endTime−startTime); null when unavailable */
+  fightMs?: number | null
+  /** the character's active (casting) time in ms from the Casts table */
+  activeMs?: number | null
+  /** the character's total casts in the fight */
+  casts?: number | null
+  /** Ebon Might union uptime % across the group (≈ the Aug's own uptime) */
+  emUptimePct?: number | null
+  /** the character's own Collapsing Star casts (null if not in their top abilities) */
+  stars?: number | null
+  /** Void Metamorphosis windows in the fight (longest-avg-duration aura's uses) */
+  metas?: number | null
 }
 
 /** WCL GraphQL API quota, straight from the rateLimitData query. */
@@ -243,6 +255,7 @@ export interface RankingWeights {
   bestKeyDeaths: number
   bestKeyInterrupts: number
   parseBrackets: number
+  specMetric: number
 }
 
 // averageKeyLevel was removed as a factor (user: tells nothing the score doesn't).
@@ -260,7 +273,8 @@ export const DEFAULT_WEIGHTS: RankingWeights = {
   improvementTrend: 2,
   bestKeyDeaths: 15,
   bestKeyInterrupts: 3,
-  parseBrackets: 25
+  parseBrackets: 25,
+  specMetric: 8
 }
 
 export interface RankingFactor {

@@ -102,6 +102,7 @@ export const channelHandlers: Record<string, ChannelHandler> = {
   'app:refreshCharacter': h('app', (playerId: string) => getStore().forceRefresh(playerId)),
   'app:cache:stats': h('app', () => getStore().cacheStats()),
   'app:cache:clear': h('app', () => getStore().clearCache()),
+  'app:db:reset': h('app', () => getStore().resetAll()),
   'app:comments:get': h('app', (playerId: string) => getStore().getComments(playerId)),
   'app:comments:add': h('app', (playerId: string, text: string) =>
     getStore().addComment(playerId, text)

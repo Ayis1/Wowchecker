@@ -1,5 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useIsFetching } from '@tanstack/react-query'
+import { Loader2, Menu, X } from 'lucide-react'
 import type { CharacterKey } from '@shared/types'
+import { parseLfgExport } from '@shared/lfg'
 import { Sidebar } from './components/Sidebar'
 import { PlayerHeader } from './components/PlayerHeader'
 import { MythicPlusTab } from './components/tabs/MythicPlusTab'
@@ -76,6 +79,55 @@ export default function App(): React.JSX.Element {
   const { character, rio, ranking, tags, settling } = useAnalysis(charKey)
   const { addRecent } = useRecentSearches()
 
+  // LFG paste import: Ctrl+V of the raider.io LFG export ANYWHERE creates
+  // compare cards for every applicant. A big import shows an overlay in the
+  // main section until the queries settle.
+  const [lfgBusy, setLfgBusy] = useState<number | null>(null)
+  const lfgStartRef = useRef(0)
+  const fetching = useIsFetching()
+  useEffect(() => {
+    const onPaste = (e: ClipboardEvent): void => {
+      const text = e.clipboardData?.getData('text/plain')
+      if (!text) return // image pastes belong to ImportView's own handler
+      const res = parseLfgExport(text)
+      if (!res) return
+      e.preventDefault()
+      setCompareKeys((prev) => {
+        const seen = new Set(prev.map((k) => `${k.region}/${k.realm}/${k.name}`))
+        return [...prev, ...res.players.filter((p) => !seen.has(`${p.region}/${p.realm}/${p.name}`))]
+      })
+      setComparePending([])
+      setMode('compare')
+      lfgStartRef.current = Date.now()
+      setLfgBusy(res.players.length)
+    }
+    window.addEventListener('paste', onPaste)
+    return () => window.removeEventListener('paste', onPaste)
+  }, [])
+  useEffect(() => {
+    if (lfgBusy == null) return
+    const started = lfgStartRef.current
+    // hard cap so a wedged query can never trap the overlay
+    const cap = setTimeout(() => {
+      if (lfgStartRef.current === started) setLfgBusy(null)
+    }, 60_000)
+    if (fetching === 0) {
+      // idle → dismiss once the minimum display time has passed (queries for
+      // fresh cards spin up within a tick, so idle at 2.5s means "all cached")
+      const t = setTimeout(
+        () => {
+          if (lfgStartRef.current === started) setLfgBusy(null)
+        },
+        Math.max(0, 2500 - (Date.now() - started))
+      )
+      return () => {
+        clearTimeout(t)
+        clearTimeout(cap)
+      }
+    }
+    return () => clearTimeout(cap)
+  }, [fetching, lfgBusy])
+
   // sliding active-tab underline: one bar that animates to the selected tab
   const tabRefs = useRef<Partial<Record<Tab, HTMLButtonElement | null>>>({})
   const [tabBar, setTabBar] = useState<{ left: number; width: number } | null>(null)
@@ -136,7 +188,7 @@ export default function App(): React.JSX.Element {
         title="Menu"
         className="absolute top-3 left-3 z-50 hidden h-9 w-9 items-center justify-center rounded-md border border-line-strong bg-ink-800/95 text-[15px] text-zinc-300 shadow-lg max-lg:flex"
       >
-        {navOpen ? '✕' : '☰'}
+        {navOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
       </button>
       {navOpen && (
         <div
@@ -144,6 +196,21 @@ export default function App(): React.JSX.Element {
           className="absolute inset-0 z-30 hidden bg-black/50 max-lg:block"
         />
       )}
+      {/* wrapper (NOT the scroller) anchors the import overlay, so it covers
+          the viewport even when the card grid is scrolled */}
+      <div className="relative flex min-w-0 flex-1 flex-col">
+        {lfgBusy != null && (
+          <div className="pop absolute inset-0 z-40 flex flex-col items-center justify-center gap-3 bg-ink-950/85 backdrop-blur-[2px]">
+            <Loader2 className="h-8 w-8 animate-spin text-gold-400" />
+            <div className="font-display text-[13px] font-semibold tracking-[0.18em] text-zinc-300 uppercase">
+              Importing {lfgBusy} players from LFG
+            </div>
+            <p className="max-w-sm text-center text-[12px] text-zinc-500">
+              Pulling Raider.IO profiles and Warcraft Logs parses for everyone — cards land as
+              each player settles.
+            </p>
+          </div>
+        )}
       <main className="flex min-w-0 flex-1 flex-col overflow-y-auto max-lg:pt-12">
         {mode === 'compare' ? (
           <CompareView
@@ -238,6 +305,7 @@ export default function App(): React.JSX.Element {
           </>
         )}
       </main>
+      </div>
     </div>
   )
 

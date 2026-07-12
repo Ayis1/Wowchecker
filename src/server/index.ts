@@ -20,7 +20,9 @@ import { setOcrCacheDir } from '../main/ocr/ocr'
 
 const PORT = Number(process.env.PORT ?? 8787)
 const STATIC_DIR = resolve('out/renderer')
-const DATA_DIR = resolve('.webdata')
+// DATA_DIR env lets a host mount a persistent disk (e.g. Render disk at
+// /var/data) so the SQLite DB survives redeploys; default stays local.
+const DATA_DIR = resolve(process.env.DATA_DIR ?? '.webdata')
 const MAX_BODY = 32 * 1024 * 1024 // OCR screenshots arrive as data URLs
 
 const MIME: Record<string, string> = {
