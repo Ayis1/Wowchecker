@@ -342,7 +342,20 @@ export function Sidebar({
       <div className="border-y border-line bg-ink-850/60 px-4 py-3.5">
         <div className="relative flex gap-1.5">
           <RegionSelect region={region} setRegion={setRegion} />
-          <CharacterTypeahead onSelect={onSelect} />
+          {/* key-cap hint INSIDE the input (fades while typing via :has) */}
+          <div className="relative min-w-0 flex-1 has-[input:focus]:[&>span]:opacity-0">
+            {/* short placeholder: the full "Search character…" collided with the key caps */}
+            <CharacterTypeahead onSelect={onSelect} placeholder="Search…" inputClassName="h-9 pr-[78px]" />
+            <span className="pointer-events-none absolute top-1/2 right-2 flex -translate-y-1/2 items-center gap-1 transition-opacity duration-200">
+              <kbd className="rounded border border-line-strong border-b-2 bg-ink-750 px-1 py-px font-mono text-[9px] leading-none text-zinc-500">
+                Ctrl
+              </kbd>
+              <span className="text-[9px] leading-none text-zinc-600">+</span>
+              <kbd className="rounded border border-line-strong border-b-2 bg-ink-750 px-1 py-px font-mono text-[9px] leading-none text-zinc-500">
+                F
+              </kbd>
+            </span>
+          </div>
         </div>
       </div>
       {/* LFG paste shortcut — its own gold-tinted strip, clearly not part of
@@ -390,7 +403,7 @@ export function Sidebar({
         {entryList(recentsShown, favorites.length ? 'Non-favorite searches appear here.' : 'No searches yet.', 'recent', recentsLoading)}
       </div>
 
-      {/* footer: version + changelog */}
+      {/* footer: version + changelog + attribution/disclaimer */}
       <div className="border-t border-line px-4 py-2.5">
         <button
           onClick={() => setChangelogOpen(true)}
@@ -400,6 +413,12 @@ export function Sidebar({
           <ScrollText className="h-3 w-3" />
           v{APP_VERSION} · Changelog
         </button>
+        <p className="mt-2 text-[8.5px] leading-relaxed text-zinc-700">
+          Data provided by Warcraft Logs, Raider.IO and the Blizzard API. World of Warcraft,
+          Warcraft and Blizzard Entertainment are trademarks or registered trademarks of
+          Blizzard Entertainment, Inc. This app is not affiliated with or endorsed by
+          Blizzard Entertainment.
+        </p>
       </div>
       {changelogOpen && <ChangelogModal onClose={() => setChangelogOpen(false)} />}
     </aside>

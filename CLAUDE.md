@@ -47,6 +47,43 @@ OP.GG-style WoW Mythic+ scouting desktop app. Electron 43 + React 19 + TS + Tail
 
 ## Session log (newest first)
 
+- **2026-07-13 (49)**: Sidebar search polish (no version bump — fixes the
+  0.0.11 feature): placeholder → "Search…" (full text collided with the key
+  caps in the 280px sidebar), "+" added between the Ctrl/F caps, input pr →
+  78px. Live-verified. The Ctrl+F modal keeps the full "Search character…"
+  placeholder — it has the width.
+- **2026-07-13 (48)**: Attribution/disclaimer → 0.0.13, live-verified. Sidebar
+  footer (under the version/changelog button) now carries the data credit
+  (Warcraft Logs, Raider.IO, Blizzard API) and the Blizzard trademark +
+  non-affiliation line in 8.5px muted text — persistent across every view,
+  which beats a per-page footer in this layout. 64 tests + typecheck green.
+- **2026-07-13 (47)**: Favicon + tab titles → 0.0.12, verified on the served
+  web build (headless Chrome: title "Fazo · Twisting Nether — Wowchecker",
+  favicon 200 image/svg+xml on a deep link). Gold-W SVG at
+  src/renderer/public/favicon.svg; document.title effect in App keyed on
+  mode/charKey/character. GOTCHA: vite rebases even ABSOLUTE public asset
+  hrefs to the relative base, so deep links fetched /eu/realm/favicon.svg —
+  server asset anchor extended to favicon.svg (same class of bug as the
+  /assets/ anchor from session 44; any new public file needs the same
+  treatment). 64 tests + typecheck green.
+- **2026-07-13 (46)**: Ctrl+F quick search → 0.0.11, live-verified end to end
+  (dispatch KeyboardEvent over CDP → modal + INPUT focused → Input.insertText
+  "fazo" → Enter → profile opens, modal closes). New SearchModal.tsx
+  (z-[70], top-anchored, favorites + recents rows), CharacterTypeahead grew
+  an autoFocus prop, App owns the global keydown (Ctrl/Cmd+F preventDefault).
+  Sidebar input shows Ctrl/F key-cap chips inside the field — pattern:
+  wrapper `has-[input:focus]:[&>span]:opacity-0` fades hints while typing.
+  64 tests + typecheck green.
+- **2026-07-13 (45)**: Companion WoW addon created OUTSIDE this repo at
+  ../WowcheckerLookup (WowcheckerLookup.toc + .lua), cloned from
+  ../logslookup's battle-tested menu machinery: right-click in Group Finder
+  applicants/search or party/raid/target unit frames → "Copy Wowchecker URL"
+  → editbox popup (Ctrl+C, auto-close). URL = base/region/realm-slug/Name
+  (name verbatim — the web app lowercases; slugs share WCL's realm
+  convention incl. the pozzo override). Base defaults to the Render URL,
+  persisted override via `/wchk url <base>`; `/wchk Name-Realm` manual
+  lookup; `/wchkdbg` debug. CN region maps to us (no cn deployment). No app
+  code changed.
 - **2026-07-13 (44)**: All 4 tasks cleared → 0.0.10, verified in HEADLESS
   CHROME (new pattern: the web build can't be tested from Electron — preload
   injects window.api so isWeb goes false; instead `chrome --headless=new

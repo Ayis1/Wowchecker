@@ -90,8 +90,9 @@ async function serveStatic(req: IncomingMessage, res: ServerResponse): Promise<v
   const urlPath = decodeURIComponent((req.url ?? '/').split('?')[0])
   // the renderer is built with a RELATIVE base (Electron loads it via file://),
   // so under a deep link like /eu/realm/name the browser requests
-  // /eu/realm/assets/foo.js — anchor any .../assets/x request to the real dir
-  const assetMatch = urlPath.match(/\/(assets\/[^/]+)$/)
+  // /eu/realm/assets/foo.js (and /eu/realm/favicon.svg — vite rebases even
+  // absolute public hrefs) — anchor those to the real files
+  const assetMatch = urlPath.match(/\/((?:assets\/[^/]+)|favicon\.svg)$/)
   const rel = assetMatch ? assetMatch[1] : normalize(urlPath).replace(/^([/\\.])+/, '')
   const file = join(STATIC_DIR, rel || 'index.html')
   try {

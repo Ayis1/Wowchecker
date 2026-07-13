@@ -23,11 +23,14 @@ function useDebounced<T>(value: T, ms: number): T {
 export function CharacterTypeahead({
   onSelect,
   placeholder = 'Search character…',
-  inputClassName = 'h-9'
+  inputClassName = 'h-9',
+  autoFocus = false
 }: {
   onSelect: (key: CharacterKey) => void
   placeholder?: string
   inputClassName?: string
+  /** focus the input on mount (the Ctrl+F search modal) */
+  autoFocus?: boolean
 }): React.JSX.Element {
   const { region } = useRegion()
   const { isListed } = useBlacklist()
@@ -104,6 +107,7 @@ export function CharacterTypeahead({
         }}
         placeholder={placeholder}
         spellCheck={false}
+        autoFocus={autoFocus}
         className={`${inputClassName} w-full rounded-md border border-line-strong bg-ink-800 px-2.5 text-[13px] text-zinc-100 placeholder:text-zinc-600 outline-none focus:border-gold-400/60`}
       />
       {open && term.trim().length >= 2 && (

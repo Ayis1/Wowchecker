@@ -10,6 +10,30 @@ items to **Done** with a date, and note anything learned in CLAUDE.md's session 
 
 ## Done
 
+- [x] 2026-07-13 — Attribution + trademark disclaimer in the sidebar footer
+      (below the version/changelog line, 8.5px muted): data credit to
+      Warcraft Logs / Raider.IO / Blizzard API + the standard "trademarks of
+      Blizzard Entertainment, Inc. … not affiliated with or endorsed by"
+      line. Live-verified.
+
+- [x] 2026-07-13 — Favicon + dynamic tab title: gold-W SVG favicon
+      (src/renderer/public/favicon.svg, linked in index.html) and
+      document.title follows location ("Fazo · Twisting Nether — Wowchecker",
+      Compare/Import/Settings, plain Wowchecker on welcome). GOTCHA: vite
+      rebases even ABSOLUTE public hrefs under the relative base, so deep
+      links requested /eu/realm/favicon.svg — server's asset anchor now also
+      catches favicon.svg. Verified on the served web build: title + icon
+      200 image/svg+xml on a deep link.
+
+- [x] 2026-07-13 — Ctrl+F quick search: global shortcut (Ctrl/Cmd+F,
+      preventDefault kills browser find) opens components/SearchModal.tsx —
+      auto-focused CharacterTypeahead (new autoFocus prop) with favorites +
+      recents as one-click rows below; Escape/backdrop closes; picking
+      navigates and closes. Sidebar search input shows "Ctrl F" key-cap chips
+      inside the box (absolute right, pr on input), fading while typing via
+      the has-[input:focus] variant. Live-verified end to end: shortcut →
+      modal focused → type "fazo" → Enter → profile open, modal gone.
+
 - [x] 2026-07-13 — Web URL deep links: /region/realm/name resolves at load,
       /realm/name uses the stored region, select() pushState's the long form,
       popstate handles back/forward; hash links unchanged. FOUND+FIXED en

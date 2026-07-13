@@ -13,6 +13,29 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.0.13',
+    date: '2026-07-13',
+    changes: [
+      'Data attribution and the Blizzard trademark disclaimer now live at the bottom of the sidebar.'
+    ]
+  },
+  {
+    version: '0.0.12',
+    date: '2026-07-13',
+    changes: [
+      'The web tab has a proper icon now (the gold W tile).',
+      'The tab title follows where you are — "Fazo · Twisting Nether", "Compare", "Settings" — so multiple tabs and browser history are tellable apart.'
+    ]
+  },
+  {
+    version: '0.0.11',
+    date: '2026-07-13',
+    changes: [
+      'Ctrl+F opens a quick-search popup from anywhere: type-ahead auto-focused, favorites and recents one click away.',
+      'The sidebar search shows the Ctrl+F shortcut as little key caps inside the box (they fade while you type).'
+    ]
+  },
+  {
     version: '0.0.10',
     date: '2026-07-13',
     changes: [

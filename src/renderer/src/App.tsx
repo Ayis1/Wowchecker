@@ -13,6 +13,7 @@ import { StatsTab } from './components/tabs/StatsTab'
 import { CommentsTab } from './components/tabs/CommentsTab'
 import { CompareView } from './components/CompareView'
 import { ImportView } from './components/ImportView'
+import { SearchModal } from './components/SearchModal'
 import { SettingsView } from './components/SettingsView'
 import { ErrorBox } from './components/ui'
 import { useRecentSearches } from './hooks/queries'
@@ -186,6 +187,31 @@ export default function App(): React.JSX.Element {
     return () => clearTimeout(cap)
   }, [fetching, lfgBusy])
 
+  // tab title follows where you are — browser tabs + history entries get
+  // real names ("Fazo · Twisting Nether") instead of a static "Wowchecker"
+  useEffect(() => {
+    const suffix = ' — Wowchecker'
+    if (mode === 'compare') document.title = `Compare${suffix}`
+    else if (mode === 'import') document.title = `Import${suffix}`
+    else if (mode === 'settings') document.title = `Settings${suffix}`
+    else if (character.data) document.title = `${character.data.name} · ${character.data.realmName}${suffix}`
+    else if (charKey) document.title = `${charKey.name[0].toUpperCase()}${charKey.name.slice(1)}${suffix}`
+    else document.title = 'Wowchecker'
+  }, [mode, charKey, character.data])
+
+  // Ctrl+F / Cmd+F: quick-search modal (replaces the useless browser find)
+  const [searchOpen, setSearchOpen] = useState(false)
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent): void => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f') {
+        e.preventDefault()
+        setSearchOpen(true)
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
+
   // sliding active-tab underline: one bar that animates to the selected tab
   const tabRefs = useRef<Partial<Record<Tab, HTMLButtonElement | null>>>({})
   const [tabBar, setTabBar] = useState<{ left: number; width: number } | null>(null)
@@ -256,6 +282,15 @@ export default function App(): React.JSX.Element {
         <div
           onClick={() => setNavOpen(false)}
           className="absolute inset-0 z-30 hidden bg-black/50 max-lg:block"
+        />
+      )}
+      {searchOpen && (
+        <SearchModal
+          onClose={() => setSearchOpen(false)}
+          onSelect={(k) => {
+            setSearchOpen(false)
+            select(k)
+          }}
         />
       )}
       <main className="flex min-w-0 flex-1 flex-col overflow-y-auto max-lg:pt-12">
