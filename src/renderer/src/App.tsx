@@ -17,7 +17,7 @@ import { SettingsView } from './components/SettingsView'
 import { ErrorBox } from './components/ui'
 import { useRecentSearches } from './hooks/queries'
 import { useAnalysis } from './hooks/useAnalysis'
-import { isWeb } from './api'
+import { api, isWeb } from './api'
 
 const TABS = [
   'Mythic+',
@@ -55,8 +55,26 @@ function parseHash(): CharacterKey | null {
     : null
 }
 
+// web deep links: /region/realm/name resolves immediately; the short
+// /realm/name form needs the stored region and resolves in an effect.
+// The web server's SPA fallback serves index.html for any such path.
+const PATH_LONG = /^\/(eu|us|kr|tw)\/([a-z0-9-]+)\/([^/]+)$/i
+const PATH_SHORT = /^\/([a-z0-9-]+)\/([^/]+)$/
+
+function parsePathLong(): CharacterKey | null {
+  if (!isWeb) return null
+  const m = window.location.pathname.match(PATH_LONG)
+  return m
+    ? {
+        region: m[1].toLowerCase() as CharacterKey['region'],
+        realm: m[2].toLowerCase(),
+        name: decodeURIComponent(m[3]).toLowerCase()
+      }
+    : null
+}
+
 export default function App(): React.JSX.Element {
-  const [charKey, setCharKey] = useState<CharacterKey | null>(parseHash)
+  const [charKey, setCharKey] = useState<CharacterKey | null>(() => parsePathLong() ?? parseHash())
   const [tab, setTab] = useState<Tab>('Mythic+')
   const [mode, setMode] = useState<ViewMode>('player')
   const [compareKeys, setCompareKeys] = useState<CharacterKey[]>([])
@@ -76,6 +94,36 @@ export default function App(): React.JSX.Element {
     }
     window.addEventListener('hashchange', onHash)
     return () => window.removeEventListener('hashchange', onHash)
+  }, [])
+
+  // web only: short /realm/name links (region from the stored setting) and
+  // back/forward navigation between pushState'd profile URLs
+  useEffect(() => {
+    if (!isWeb) return
+    if (!parsePathLong() && !window.location.hash) {
+      const m = window.location.pathname.match(PATH_SHORT)
+      if (m) {
+        void api.getRegion().then((region) => {
+          setMode('player')
+          setCharKey({
+            region,
+            realm: m[1].toLowerCase(),
+            name: decodeURIComponent(m[2]).toLowerCase()
+          })
+        })
+      }
+    }
+    const onPop = (): void => {
+      const k = parsePathLong()
+      if (k) {
+        setTab('Mythic+')
+        setMode('player')
+        setCharKey(k)
+      }
+    }
+    window.addEventListener('popstate', onPop)
+    return () => window.removeEventListener('popstate', onPop)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   const { character, rio, ranking, tags, settling } = useAnalysis(charKey)
@@ -171,6 +219,10 @@ export default function App(): React.JSX.Element {
     setMode('player')
     setCharKey(key)
     setNavOpen(false) // overlay sidebar (narrow widths) closes on pick
+    // shareable URL: long form is unambiguous for visitors with another region
+    if (isWeb) {
+      history.pushState(null, '', `/${key.region}/${key.realm}/${encodeURIComponent(key.name)}`)
+    }
   }
 
   // Web renders as a framed "page" with breathing room; Electron stays edge-to-edge.
@@ -178,7 +230,7 @@ export default function App(): React.JSX.Element {
     <div
       className={`relative flex bg-ink-950 ${
         isWeb
-          ? 'mx-auto h-full max-w-[1720px] overflow-hidden rounded-xl border border-line shadow-[0_24px_90px_rgba(0,0,0,0.65)]'
+          ? 'mx-auto h-full max-w-[1720px] overflow-hidden border-x border-line shadow-[0_0_90px_rgba(0,0,0,0.6)]'
           : 'h-app' /* h-screen would render 15% taller than the window under the global zoom */
       }`}
     >
@@ -307,8 +359,10 @@ export default function App(): React.JSX.Element {
     </div>
   )
 
+  // full viewport height (no vertical dead space); tinted backdrop in the
+  // side gutters instead of flat black
   return isWeb ? (
-    <div className="h-app-dvh overflow-hidden bg-black px-3 py-4 sm:px-6 sm:py-6">{shell}</div>
+    <div className="web-backdrop h-app-dvh overflow-hidden px-3 sm:px-8">{shell}</div>
   ) : (
     shell
   )

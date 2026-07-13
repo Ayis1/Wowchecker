@@ -13,6 +13,16 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.0.10',
+    date: '2026-07-13',
+    changes: [
+      'Web: profiles have shareable URLs — /realm/name or /region/realm/name opens that player directly, and the address bar follows as you browse (back/forward work).',
+      'Web: the app fills the full window height and the side gutters got a subtle tinted backdrop instead of flat black.',
+      'Compare card hover no longer snaps at the end of its lift (web).',
+      'Sidebar: search instructions removed; the Ctrl+V paste shortcut sits in its own gold-tinted strip.'
+    ]
+  },
+  {
     version: '0.0.9',
     date: '2026-07-12',
     changes: [

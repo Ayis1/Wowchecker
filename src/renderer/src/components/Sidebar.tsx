@@ -338,20 +338,16 @@ export function Sidebar({
         ))}
       </div>
 
-      {/* search */}
+      {/* search — no instructions, the typeahead speaks for itself */}
       <div className="border-y border-line bg-ink-850/60 px-4 py-3.5">
         <div className="relative flex gap-1.5">
           <RegionSelect region={region} setRegion={setRegion} />
           <CharacterTypeahead onSelect={onSelect} />
         </div>
-        <p className="mt-2 text-[11.5px] leading-relaxed text-zinc-600">
-          Type at least two letters — matches from all realms appear as you type. Add{' '}
-          <span className="text-zinc-400">-realm</span> to narrow (e.g. aa-ravencrest).
-        </p>
       </div>
-      {/* LFG paste shortcut — its OWN strip, not part of the search box.
-          items-center + inline-flex badge keep text and badge on one axis. */}
-      <div className="flex items-center gap-2 border-b border-line px-4 py-2">
+      {/* LFG paste shortcut — its own gold-tinted strip, clearly not part of
+          the search box above */}
+      <div className="flex items-center gap-2 border-b border-line bg-gold-400/[0.05] px-4 py-2">
         <kbd className="inline-flex items-center rounded bg-gold-400 px-1.5 py-[3px] font-display text-[9.5px] leading-none font-bold tracking-[0.08em] text-ink-900">
           CTRL+V
         </kbd>

@@ -47,6 +47,29 @@ OP.GG-style WoW Mythic+ scouting desktop app. Electron 43 + React 19 + TS + Tail
 
 ## Session log (newest first)
 
+- **2026-07-13 (44)**: All 4 tasks cleared → 0.0.10, verified in HEADLESS
+  CHROME (new pattern: the web build can't be tested from Electron — preload
+  injects window.api so isWeb goes false; instead `chrome --headless=new
+  --remote-debugging-port=9333` + scratchpad webshot.mjs navigates/evaluates/
+  screenshots; one-shot `--screenshot --virtual-time-budget` renders BEFORE
+  React paints, don't use it). Web deep links: /region/realm/name +
+  /realm/name (region from setting), pushState long form on select, popstate
+  back/forward, hash links kept. KEY BUG FOUND: renderer builds with a
+  RELATIVE asset base (file:// needs it) so deep paths fetched
+  /eu/realm/assets/*.js → SPA fallback → blank white page; server now
+  anchors any …/assets/x to the assets dir (server/index.ts serveStatic).
+  Hover end-snap = compositor re-raster at transition end →
+  will-change-transform. Sidebar: instructions deleted, Ctrl+V strip
+  gold-tinted. Web frame: full-height (no py), border-x, .web-backdrop
+  gradient gutters. Verified live: /eu/ravencrest/iari full profile
+  (Devourer tiles: Stars/Meta replacing interrupts confirmed on web too).
+  64 tests + typecheck green.
+- **2026-07-13 (43)**: Backlog triage only — 4 user tasks added to TASKS.md:
+  web URL-path deep links (/realm/charname + pushState, hash links stay);
+  card hover end-snap fix (suspect composited-scale re-raster at transition
+  end); sidebar cleanup (delete the search instructions paragraph, give the
+  Ctrl+V row real separation); web frame = full viewport height (no
+  vertical dead space) + non-black side background. No app code changed.
 - **2026-07-12 (42)**: All 5 tasks cleared → 0.0.9, live-verified. KEY FACT
   (corrects session 40's comment): CSS zoom does NOT divide viewport units —
   h-screen under `:root{zoom:1.15}` rendered the shell 1174px tall in a

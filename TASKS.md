@@ -10,6 +10,24 @@ items to **Done** with a date, and note anything learned in CLAUDE.md's session 
 
 ## Done
 
+- [x] 2026-07-13 — Web URL deep links: /region/realm/name resolves at load,
+      /realm/name uses the stored region, select() pushState's the long form,
+      popstate handles back/forward; hash links unchanged. FOUND+FIXED en
+      route: the renderer is built with a RELATIVE asset base (Electron
+      file://), so deep paths requested /eu/realm/assets/*.js and got the SPA
+      fallback → blank page; server now anchors any …/assets/x request to the
+      real assets dir. Verified headless-Chrome: /eu/ravencrest/iari renders
+      the full profile.
+- [x] 2026-07-13 — Card hover end-snap (web-only): the composited scale was
+      re-rasterized when the transition ended → `will-change-transform` keeps
+      the card on its own layer so the lift lands cleanly.
+- [x] 2026-07-13 — Sidebar: search instruction paragraph deleted; Ctrl+V row
+      is a distinct gold-tinted strip (bg-gold-400/[0.05]) under the search
+      box.
+- [x] 2026-07-13 — Web frame: full viewport height (no vertical padding),
+      side gutters only, rounded corners dropped (border-x + glow), and a
+      .web-backdrop gradient (cool wash top, faint gold low) instead of flat
+      black. Verified in the headless shot.
 - [x] 2026-07-12 — Compare scroll bug ROOT-CAUSED: CSS zoom does NOT divide
       viewport units, so the h-screen shell rendered 1174px tall in a 1021px
       window (measured via getBoundingClientRect) — the bottom 15% of the app

@@ -88,7 +88,11 @@ async function handleInvoke(req: IncomingMessage, res: ServerResponse): Promise<
 
 async function serveStatic(req: IncomingMessage, res: ServerResponse): Promise<void> {
   const urlPath = decodeURIComponent((req.url ?? '/').split('?')[0])
-  const rel = normalize(urlPath).replace(/^([/\\.])+/, '')
+  // the renderer is built with a RELATIVE base (Electron loads it via file://),
+  // so under a deep link like /eu/realm/name the browser requests
+  // /eu/realm/assets/foo.js — anchor any .../assets/x request to the real dir
+  const assetMatch = urlPath.match(/\/(assets\/[^/]+)$/)
+  const rel = assetMatch ? assetMatch[1] : normalize(urlPath).replace(/^([/\\.])+/, '')
   const file = join(STATIC_DIR, rel || 'index.html')
   try {
     const data = await readFile(file)

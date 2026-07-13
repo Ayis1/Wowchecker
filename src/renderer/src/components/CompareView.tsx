@@ -217,9 +217,12 @@ function CompareColumn({
   )
 
   // whole-card click affordance: no shadow (looked bad on the black bg) —
-  // the motion IS the affordance, so it's slow enough to actually see
+  // the motion IS the affordance, so it's slow enough to actually see.
+  // will-change keeps the card on its own compositor layer: without it the
+  // browser re-rasterizes when the transition ends, which reads as a snap
+  // right before settling (only visible under the web build's page zoom)
   const cardInteractive =
-    'cursor-pointer transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] hover:scale-[1.025] hover:-translate-y-1'
+    'cursor-pointer will-change-transform transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] hover:scale-[1.025] hover:-translate-y-1'
 
   // the recommendation number keeps moving while sources stream in — hold the
   // card back until everything settled instead of showing a fluctuating score.

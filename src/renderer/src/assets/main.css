@@ -39,6 +39,15 @@
   zoom: var(--app-zoom);
 }
 
+/* web page backdrop beside the app frame — a faint cool-to-gold wash so the
+   gutters read intentional instead of dead black */
+.web-backdrop {
+  background:
+    radial-gradient(90% 120% at 50% -20%, rgba(60, 64, 92, 0.35) 0%, transparent 60%),
+    radial-gradient(70% 90% at 50% 115%, rgba(120, 90, 30, 0.12) 0%, transparent 60%),
+    #0c0c12;
+}
+
 /* full-viewport shell heights, corrected for the global zoom */
 .h-app {
   height: calc(100vh / var(--app-zoom));
