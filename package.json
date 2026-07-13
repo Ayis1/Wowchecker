@@ -1,6 +1,6 @@
 {
   "name": "deplete",
-  "version": "0.0.15",
+  "version": "0.0.16",
   "description": "deplete.info — WoW Mythic+ scouting: records, parses and honest recommendations",
   "main": "./out/main/index.js",
   "author": "Johannes Pedersen",

@@ -48,6 +48,23 @@ Font: Lexend only. Companion addon lives in-repo at addon/DepleteLookup.
 
 ## Session log (newest first)
 
+- **2026-07-13 (55)**: Ranking volatility rework → 0.0.16 (the session-54
+  task), live-verified. Median Parse + Improvement Trend factors deleted
+  (FACTORS/RankingInputs/weight keys — sliders + breakdown auto-follow;
+  median/trend stay as DISPLAY stats in cards and summary prose). M+ Score
+  floors at 2000 — ((s−2000)/2500)^2.5, values documented in the factor
+  source — and drops to weight 15; parseBrackets 30 is top, consistency 25
+  second. Old defaults (incl. abandonRate) appended to
+  LEGACY_DEFAULT_WEIGHT_SETS; stored set on this machine auto-upgraded.
+  Verified: Settings sliders + Andymeow breakdown (brackets 28% of weight,
+  no median/trend rows). 66 tests + typecheck green.
+
+- **2026-07-13 (54)**: Backlog triage only — 1 user task added to TASKS.md:
+  ranking volatility rework (drop Median Parse + Improvement Trend factors,
+  M+ Score curve floor at 2000 rating + lower weight, Peak Parse Brackets
+  becomes the top-weighted factor with Parse Consistency second). No app
+  code changed; no version bump.
+
 - **2026-07-13 (53)**: Tank parses fixed → 0.0.15 (user report: Brewmaster/
   Guardian numbers wrong). roleMetrics had sent tank M+ timelines through
   metric=playerscore since day one — that ranks the KEY (score vs same-level

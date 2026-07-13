@@ -29,6 +29,9 @@ const h = <A extends unknown[], T>(
 
 /** Every default weight set that ever shipped — used to detect "never customized". */
 const LEGACY_DEFAULT_WEIGHT_SETS: Record<string, number>[] = [
+  // 0.0.6–0.0.15 defaults (pre-volatility-rework: median/trend factors still
+  // existed, M+ score at 30 / brackets 25 / consistency 20)
+  { mythicPlusScore: 30, highestTimedKey: 5, recentActivity: 5, abandonRate: 3, wclMedianParse: 5, parseConsistency: 20, improvementTrend: 2, bestKeyDeaths: 15, bestKeyInterrupts: 3, parseBrackets: 25, specMetric: 8 },
   // 0.0.6 interlude: abandonRate was fully removed for one session before
   // coming back flag-disabled — sets stored then lack the key
   { mythicPlusScore: 30, highestTimedKey: 5, recentActivity: 5, wclMedianParse: 5, parseConsistency: 20, improvementTrend: 2, bestKeyDeaths: 15, bestKeyInterrupts: 3, parseBrackets: 25, specMetric: 8 },

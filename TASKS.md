@@ -10,6 +10,21 @@ items to **Done** with a date, and note anything learned in CLAUDE.md's session 
 
 ## Done
 
+- [x] 2026-07-13 — Ranking volatility rework → 0.0.16, live-verified. Median
+      Parse + Improvement Trend factors REMOVED end to end (FactorSpecs,
+      RankingInputs fields, weight keys — sliders and breakdown rows follow
+      automatically since both derive from FACTORS); the numbers stay visible
+      as display stats (compare rows, summary prose). M+ Score curve now
+      floors at 2000 rating — ((s−2000)/2500)^2.5: 3000 → 10, 3500 → 28,
+      4000 → 57, 4300 → 81, 4500 → 100 — and its default weight drops 30 → 15.
+      New default order: parseBrackets 30 (top) > parseConsistency 25 >
+      deaths/score 15 > specMetric 8 > timed/activity 5 > kicks/abandon 3.
+      Old default set (WITH abandonRate) appended to the legacy auto-upgrade
+      list; verified live: this machine's stored set upgraded itself, Settings
+      shows the new sliders, Andymeow's breakdown reads brackets 28% /
+      consistency 24% / score 14% with no median/trend rows (89/100).
+      66 tests + typecheck green.
+
 - [x] 2026-07-13 — **Tank parses fixed** (user report: Brewmaster/Guardian
       inaccurate) → 0.0.15. Root cause: roleMetrics sent tanks' M+ timeline
       through metric=playerscore since the initial commit — that ranks the

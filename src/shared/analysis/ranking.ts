@@ -7,7 +7,6 @@ import type {
 } from '../types'
 import { ABANDONED_RUNS_ENABLED } from '../flags'
 import type { BracketProfile, PeakConsistency } from './dungeons'
-import type { ParseTrend } from './trends'
 
 /** Deaths/interrupts averaged over the character's best-key WCL fights. */
 export interface BestKeyFightSummary {
@@ -21,8 +20,6 @@ export interface RankingInputs {
   reliability: ReliabilityStats | null
   /** WIP — only supplied (and only judged) when ABANDONED_RUNS_ENABLED is on */
   abandon?: AbandonStats | null
-  wclMedianParse: number | null
-  parseTrend: ParseTrend | null
   /** deaths/interrupts across peak-key logs; optional so older callers keep working */
   bestKeyFights?: BestKeyFightSummary | null
   /** color-bracket mix of all peak-key parses (grey…orange counts) */
@@ -66,13 +63,18 @@ const FACTORS: FactorSpec[] = [
     key: 'mythicPlusScore',
     label: 'M+ Score',
     source:
-      'Current-season Raider.IO score on a fixed 0–4500 scale with a top-heavy curve — (score/4500)^2.5 — because rating gaps at the top are enormous skill gaps: 3000 → 36, 3500 → 53, 3800 → 65, 4000 → 74, 4300 → 88, 4500 → 100.',
+      'Current-season Raider.IO score on a fixed 2000–4500 scale with a top-heavy curve — ((score−2000)/2500)^2.5 — anything at or below 2000 rating counts as 0, because rating gaps at the top are enormous skill gaps: 3000 → 10, 3500 → 28, 3800 → 44, 4000 → 57, 4300 → 81, 4500 → 100.',
     compute: ({ mythicPlusScore: s }) => {
       if (s == null) return { value: null, explanation: 'No Raider.IO score available.' }
-      const value = clamp(100 * Math.pow(Math.min(s, 4500) / 4500, 2.5))
+      const value = clamp(
+        100 * Math.pow(Math.max(0, Math.min(s, 4500) - 2000) / 2500, 2.5)
+      )
       return {
         value,
-        explanation: `${Math.round(s)} rating → ${Math.round(value)} on the 0–4500 curve (top-heavy: 4.3k is worth far more than 4.0k).`
+        explanation:
+          s <= 2000
+            ? `${Math.round(s)} rating — at or below the 2000 floor, worth 0 here.`
+            : `${Math.round(s)} rating → ${Math.round(value)} on the 2000–4500 curve (top-heavy: 4.3k is worth far more than 4.0k).`
       }
     }
   },
@@ -106,19 +108,10 @@ const FACTORS: FactorSpec[] = [
     }
   },
   ...(ABANDONED_RUNS_ENABLED ? [ABANDON_FACTOR] : []),
-  {
-    key: 'wclMedianParse',
-    label: 'Median Parse',
-    source:
-      'Median of every logged Warcraft Logs M+ parse this season (percentile vs the same key level, as on the WCL character page), pushed through a curve that rewards high medians: 50 → 33, 75 → 63, 90 → 84, 100 → 100.',
-    compute: ({ wclMedianParse: m }) =>
-      m == null
-        ? { value: null, explanation: 'No logged Warcraft Logs M+ parses this season.' }
-        : {
-            value: Math.round(100 * Math.pow(m / 100, 1.6)),
-            explanation: `Median M+ parse percentile ${Math.round(m)} (curved — high medians count extra).`
-          }
-  },
+  // Median Parse + Improvement Trend factors removed (2026-07-13): the median
+  // rewarded volume at comfortable keys and the trend rewarded mere recency —
+  // both flattened the spread. Peak Parse Brackets + Parse Consistency carry
+  // the parse signal now; the median/trend numbers remain visible as stats.
   {
     key: 'parseConsistency',
     label: 'Parse Consistency',
@@ -130,22 +123,6 @@ const FACTORS: FactorSpec[] = [
         : {
             value: Math.round(c.share * 100),
             explanation: `${Math.round(c.share * c.count)} of ${c.count} near-peak parses were blue or better.`
-          }
-  },
-  {
-    key: 'improvementTrend',
-    label: 'Improvement Trend',
-    source:
-      'Warcraft Logs parse timeline split into earlier two-thirds vs recent third; the recent-minus-earlier percentile delta maps to 0–100 with 50 = flat.',
-    compute: ({ parseTrend: t }) =>
-      !t
-        ? { value: null, explanation: 'Not enough logged fights to measure a trend.' }
-        : {
-            value: clamp(50 + t.delta * 2.5),
-            explanation:
-              t.delta >= 0
-                ? `Recent parses average ${t.delta.toFixed(1)} points ABOVE the earlier period.`
-                : `Recent parses average ${Math.abs(t.delta).toFixed(1)} points BELOW the earlier period.`
           }
   },
   {

@@ -13,6 +13,16 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.0.16',
+    date: '2026-07-13',
+    changes: [
+      'Recommendation score reworked to be more decisive: Peak Parse Brackets is now the most important factor and Parse Consistency second — how well you actually play at your peak keys beats everything else.',
+      'M+ rating counts for less and starts at 2000: anything at or below 2000 rating contributes nothing, and the curve above it stays top-heavy.',
+      'The Median Parse and Improvement Trend factors are gone from the score (they rewarded volume and recency, flattening the spread). Both numbers are still shown as stats.',
+      'Default weights update automatically unless you customized them; your own weight tweaks are untouched.'
+    ]
+  },
+  {
     version: '0.0.15',
     date: '2026-07-13',
     changes: [

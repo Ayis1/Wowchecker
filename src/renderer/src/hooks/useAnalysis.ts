@@ -143,13 +143,12 @@ export function useAnalysis(
           fights: specAvg.fights
         }
       : null
+    // wclMedian + trend stay DISPLAY-only stats — no longer ranking factors
     const ranking = computeRanking(
       {
         mythicPlusScore: score,
         reliability,
         abandon,
-        wclMedianParse: wclMedian,
-        parseTrend: trend,
         bestKeyFights,
         bracketProfile,
         peakConsistency: peakCons,
