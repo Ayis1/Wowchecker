@@ -13,6 +13,13 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.0.15',
+    date: '2026-07-13',
+    changes: [
+      'Tank parses fixed (Brewmaster, Guardian, all tanks): they were ranked by their key\'s M+ score instead of their damage, so the numbers disagreed with the Warcraft Logs character page. Tanks are now graded on DPS among same-spec tanks at the same key level — exactly what WCL shows.'
+    ]
+  },
+  {
     version: '0.0.14',
     date: '2026-07-13',
     changes: [

@@ -48,6 +48,19 @@ Font: Lexend only. Companion addon lives in-repo at addon/DepleteLookup.
 
 ## Session log (newest first)
 
+- **2026-07-13 (53)**: Tank parses fixed → 0.0.15 (user report: Brewmaster/
+  Guardian numbers wrong). roleMetrics had sent tank M+ timelines through
+  metric=playerscore since day one — that ranks the KEY (score vs same-level
+  keys), not the player, and never matched the WCL page. KEY FACTS: the WCL
+  char page's M+ zone defaultmetric is points_and_damage (its parse column =
+  the DAMAGE percentile; tanks parse on dps among same-spec tanks — verified
+  via tankprobe.tmp.ts on a live Guardian: +18 dps=86 vs playerscore=20).
+  Tanks now use dps; 'playerscore' removed from WclMetric. Live-verified 8/8
+  exact vs byBracket dps API values on Andymeow-Tarren-Mill. NOTE: WCL blocks
+  HTML scraping outright ("Use the API instead", signed XHR URLs + 403) —
+  ground-truth via the GraphQL API + the page's inline JS config, never the
+  rendered HTML. 65 tests + typecheck green.
+
 - **2026-07-13 (52)**: PROD BUG FIX (user screenshot: NS_ERROR_REDIRECT_LOOP
   between deplete.info and www.deplete.info) — Render's edge redirects the
   non-primary custom domain to the primary (apex → www here) BEFORE the app

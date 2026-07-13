@@ -20,14 +20,20 @@ import {
   useWeights
 } from './queries'
 
-/** Role-aware WCL metrics: never judge healers by DPS or vice versa. */
+/**
+ * Role-aware WCL metrics: never judge healers by DPS.
+ * Tanks are judged by DPS on purpose — that IS the parse the WCL character
+ * page shows for them in M+ (percentile among same-spec tanks at the same key
+ * level). The old `playerscore` choice ranked the KEY's score against
+ * same-level keys — mostly timing noise, wildly off the page's numbers
+ * (verified live on a Guardian: +18 Algeth'ar dps=86 vs playerscore=20).
+ */
 export function roleMetrics(role: string | null | undefined): {
   raid: WclMetric
   mplus: WclMetric
   label: string
 } {
   if (role === 'healer') return { raid: 'hps', mplus: 'hps', label: 'HPS' }
-  if (role === 'tank') return { raid: 'dps', mplus: 'playerscore', label: 'Score' }
   return { raid: 'dps', mplus: 'dps', label: 'DPS' }
 }
 

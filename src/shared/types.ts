@@ -115,7 +115,8 @@ export interface RioProfile {
 }
 
 /** Warcraft Logs. */
-export type WclMetric = 'dps' | 'hps' | 'playerscore'
+// 'playerscore' removed: it ranked the KEY, not the player (see roleMetrics)
+export type WclMetric = 'dps' | 'hps'
 
 export interface WclEncounterRanking {
   encounterId: number

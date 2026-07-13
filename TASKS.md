@@ -10,7 +10,19 @@ items to **Done** with a date, and note anything learned in CLAUDE.md's session 
 
 ## Done
 
-- [x] 2026-07-13 — **Rebrand → deplete.info** everywhere: app name "Deplete"
+- [x] 2026-07-13 — **Tank parses fixed** (user report: Brewmaster/Guardian
+      inaccurate) → 0.0.15. Root cause: roleMetrics sent tanks' M+ timeline
+      through metric=playerscore since the initial commit — that ranks the
+      KEY's score against same-level keys (timing noise), not the player, and
+      never matched the WCL character page (probe on a live Guardian:
+      +18 Algeth'ar dps=86 vs playerscore=20). The page's own JS confirms the
+      M+ zone default metric is points_and_damage — the parse column IS the
+      damage percentile. Tanks now use dps like other damage roles (healers
+      keep hps); 'playerscore' dropped from WclMetric. Verified live on
+      Andymeow-Tarren-Mill: all 8 scouting-table parses exactly equal the
+      byBracket dps API values (incl. the @+23 off-level anchor on Seat).
+      Old playerscore cache rows are never requested again (metric is in the
+      key) and expire on their own. tankprobe.tmp.ts kept as the diagnostic. app name "Deplete"
       (package.json, window title, tab titles, welcome/hero, README, DEPLOY),
       sidebar tagline now "Don't get depleted" (replaces "Mythic+ scouting"),
       new D-mark SVG traced from LOGOPNG.png (favicon.svg + shared
