@@ -48,6 +48,12 @@ Font: Lexend only. Companion addon lives in-repo at addon/DepleteLookup.
 
 ## Session log (newest first)
 
+- **2026-07-14 (57)**: Session close-out only — confirmed the parallel
+  ranking-rework branch (tank dps parses + volatility rework, formerly
+  0.0.15/0.0.16 there) merged cleanly into the header-redesign line and was
+  renumbered to 0.0.20 (changelog top entry + package.json in sync). No app
+  code changed this session; no version bump.
+
 - **2026-07-13 (56)**: User feedback round → 0.0.19, live-verified (Electron +
   headless-Chrome mobile). Scouting table: Result badge → role-aware
   throughput (metrics.label + bestPoint.amount; tanks showed "Score" then —
