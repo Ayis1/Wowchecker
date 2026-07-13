@@ -23,6 +23,13 @@ which also proxies all API calls (your WCL/Blizzard keys stay server-side).
   every request that still hits the old `*.onrender.com` URL is
   301-redirected to deplete.info **with the full path and query string kept**
   (deep links like `/eu/ravencrest/iari` survive).
+- **www vs apex is Render's job, not the app's.** Render's edge redirects the
+  non-primary custom domain to the primary one before the request ever
+  reaches the app, so the app treats `deplete.info` and `www.deplete.info` as
+  the same site and serves both. (It used to 301 `www` → apex itself, which
+  fought Render's apex → `www` edge redirect head-on and produced an infinite
+  `NS_ERROR_REDIRECT_LOOP` — never canonicalize www/apex at app level on
+  Render.) Pick whichever primary domain you prefer in the dashboard.
 - IMPORTANT: the Blueprint service/disk names stay `wowchecker` — renaming a
   Blueprint service creates a NEW service with an EMPTY disk and the database
   (reviews/favorites/blacklist) would silently reset. Branding is app-level.

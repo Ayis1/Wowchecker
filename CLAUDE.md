@@ -48,6 +48,17 @@ Font: Lexend only. Companion addon lives in-repo at addon/DepleteLookup.
 
 ## Session log (newest first)
 
+- **2026-07-13 (52)**: PROD BUG FIX (user screenshot: NS_ERROR_REDIRECT_LOOP
+  between deplete.info and www.deplete.info) — Render's edge redirects the
+  non-primary custom domain to the primary (apex → www here) BEFORE the app
+  sees the request, while CANONICAL_HOST 301'd www → apex: infinite loop.
+  Server now strips a leading "www." from both sides before comparing, so
+  both variants serve and ONLY foreign hosts (old onrender.com) redirect —
+  NEVER canonicalize www/apex at app level on Render. Verified: www + apex
+  200, onrender 301 w/ path+query, localhost exempt. No version bump (fixes
+  the 0.0.14 redirect feature); DEPLOY.md documents the trap. Needs push +
+  redeploy to take effect.
+
 - **2026-07-13 (51)**: ENTIRE 46-task backlog cleared → 0.0.14 (rebrand,
   downloads, reviews, players overview, landing page, SEO/perf, footer),
   live-verified in Electron + web + headless. Key facts: (a) rebrand kept

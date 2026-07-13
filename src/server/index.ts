@@ -213,11 +213,26 @@ const HOST = process.env.HOST ?? '127.0.0.1'
 
 const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]'])
 
+// www and apex count as the SAME canonical site: Render's edge already
+// redirects whichever custom domain is not "primary" toward the primary one
+// BEFORE the request reaches this server. If the app also 301'd www → apex it
+// would fight that edge redirect head-on and the browser loops forever
+// (www → apex at Render, apex… actually primary-www: apex → www at Render,
+// www → apex here — NS_ERROR_REDIRECT_LOOP, seen live). So only redirect
+// hosts that are neither variant (i.e. the old *.onrender.com URL) and let
+// Render own the www↔apex choice.
+const stripWww = (h: string): string => h.replace(/^www\./, '')
+
 createServer((req, res) => {
   // canonical-domain redirect (e.g. old onrender.com URL → deplete.info),
   // preserving the full path and every query parameter
   const host = (req.headers.host ?? '').split(':')[0].toLowerCase()
-  if (CANONICAL_HOST && host && host !== CANONICAL_HOST.toLowerCase() && !LOCAL_HOSTS.has(host)) {
+  if (
+    CANONICAL_HOST &&
+    host &&
+    stripWww(host) !== stripWww(CANONICAL_HOST.toLowerCase()) &&
+    !LOCAL_HOSTS.has(host)
+  ) {
     res.writeHead(301, { Location: `https://${CANONICAL_HOST}${req.url ?? '/'}` })
     res.end()
     return
