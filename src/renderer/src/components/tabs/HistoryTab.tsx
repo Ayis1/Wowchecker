@@ -35,11 +35,11 @@ export function HistoryTab({ charKey }: { charKey: CharacterKey }): React.JSX.El
               <tr className="text-left font-display text-[9.5px] font-semibold tracking-[0.16em] text-zinc-600 uppercase">
                 <SortTh label="Completed" k="completed" sort={sort} onSort={toggle} align="left" />
                 <SortTh label="Dungeon" k="dungeon" sort={sort} onSort={toggle} align="left" />
-                <SortTh label="Key" k="key" sort={sort} onSort={toggle} />
+                <SortTh label="Key" k="key" sort={sort} onSort={toggle} align="right" />
                 <SortTh label="Result" k="result" sort={sort} onSort={toggle} align="center" />
-                <SortTh label="Time" k="time" sort={sort} onSort={toggle} />
-                <SortTh label="Par" k="par" sort={sort} onSort={toggle} />
-                <SortTh label="Score" k="score" sort={sort} onSort={toggle} />
+                <SortTh label="Time" k="time" sort={sort} onSort={toggle} align="right" />
+                <SortTh label="Par" k="par" sort={sort} onSort={toggle} align="right" />
+                <SortTh label="Score" k="score" sort={sort} onSort={toggle} align="right" />
               </tr>
             </thead>
             <tbody className="selectable text-[12.5px]">
@@ -47,13 +47,13 @@ export function HistoryTab({ charKey }: { charKey: CharacterKey }): React.JSX.El
                 <tr key={`${run.completedAt}-${run.dungeon}-${i}`} className="border-t border-line/60">
                   <td className="py-1.5 text-[11.5px] text-zinc-500">{fmtDateTime(run.completedAt)}</td>
                   <td className="py-1.5 text-zinc-300">{run.dungeon}</td>
-                  <td className="py-1.5 text-left font-mono font-semibold">+{run.mythicLevel}</td>
+                  <td className="py-1.5 text-right font-mono font-semibold">+{run.mythicLevel}</td>
                   <td className="py-1.5 text-center">
                     {isTimed(run) ? <Badge tone="good">+{run.numKeystoneUpgrades}</Badge> : <Badge tone="bad">deplete</Badge>}
                   </td>
-                  <td className="py-1.5 text-left font-mono text-[11.5px] text-zinc-400">{fmtDuration(run.clearTimeMs)}</td>
-                  <td className="py-1.5 text-left font-mono text-[11.5px] text-zinc-600">{fmtDuration(run.parTimeMs)}</td>
-                  <td className="py-1.5 text-left font-mono text-zinc-400">{run.score ? run.score.toFixed(1) : '—'}</td>
+                  <td className="py-1.5 text-right font-mono text-[11.5px] text-zinc-400">{fmtDuration(run.clearTimeMs)}</td>
+                  <td className="py-1.5 text-right font-mono text-[11.5px] text-zinc-600">{fmtDuration(run.parTimeMs)}</td>
+                  <td className="py-1.5 text-right font-mono text-zinc-400">{run.score ? run.score.toFixed(1) : '—'}</td>
                 </tr>
               ))}
             </tbody>

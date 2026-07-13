@@ -11,12 +11,15 @@ if (!app.isPackaged) app.commandLine.appendSwitch('remote-debugging-port', '9222
 
 function createWindow(): void {
   // sized for the 1.15 global CSS zoom (main.css) — the old 1480×940 now
-  // shows 15% less content, so the defaults grew with it
+  // shows 15% less content, so the defaults grew with it. Minimums are small
+  // on purpose: below the lg breakpoint (1024 CSS ≈ 1178 physical under the
+  // zoom) the renderer switches to the compact top-bar layout, so shrinking
+  // the window behaves exactly like a narrow browser.
   const win = new BrowserWindow({
     width: 1700,
     height: 1060,
-    minWidth: 1265,
-    minHeight: 800,
+    minWidth: 420,
+    minHeight: 620,
     show: false,
     autoHideMenuBar: true,
     backgroundColor: '#09090b',

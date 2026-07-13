@@ -10,6 +10,139 @@ items to **Done** with a date, and note anything learned in CLAUDE.md's session 
 
 ## Done
 
+- [x] 2026-07-13 — Scouting table: timed/depleted badge column → role-aware
+      throughput of the linked best-parse fight (DPS / HPS for healers /
+      Score for tanks — roleMetrics label + point.amount via fmtAmount);
+      timed-ness stays in the Best Key color + title tooltip. Numeric columns
+      in the profile tables (scouting, recent runs, WCL per-dungeon, history)
+      are right-aligned; @+N off-level marker moved back to a PREFIX so
+      numbers stay right-anchored.
+- [x] 2026-07-13 — Header icon pass: LFG Tools → ListChecks (swords were
+      goofy), Watchlist → lucide Users, More → no icon. Import entry reframed
+      around raider.io: "Import applicants — paste a raider.io LFG export, or
+      scan a Group Finder screenshot" (ClipboardPaste icon). Downloads
+      description shortened so it never wraps in the More panel.
+- [x] 2026-07-13 — Profile tab bar: vertical scrollbar killed (overflow-y-
+      hidden + underline bars at bottom-0 — the -bottom-px spill created a
+      1px vertical overflow inside overflow-x-auto).
+- [x] 2026-07-13 — Front page per the new testimg.jpg (Arena.gg landing):
+      left-aligned "Check M+ performance" hero, search + shortcuts + Ctrl+V
+      tip left, Recently-checked feed right as a PLAYER · CHECKED · RATING
+      table with portraits (RecentSearch grew avatarUrl; old rows fall back
+      to class-colored initial tiles).
+- [x] 2026-07-13 — Region select EMBEDDED in every search field (bare
+      RegionSelect + bare typeahead + KeyCaps inside ONE bordered box —
+      SearchBox is still the single shared control); header pill got the same
+      embedded region; rounding consistent (rounded-xl frontpage/header,
+      rounded-lg sidebar).
+- [x] 2026-07-13 — Glass de-glossed: fainter top sheen (0.05 → 0.022), more
+      transparent (0.55 → 0.42), blur 18 → 14, softer border/shadow.
+- [x] 2026-07-13 — Ctrl+V single-line lookup: pasting the addon's copied URL
+      (any base, raw unicode OR percent-encoded), a bare region/realm/name
+      path, or "Name-Realm" opens that profile directly (region setting fills
+      in for Name-Realm). Never hijacks pastes aimed at inputs; full unicode
+      name support (\p{L}\p{M} — Cyrillic/ø/accents verified live); Cyrillic
+      realm NAMES are rejected rather than mis-slugged. +4 lfg tests (69).
+- [x] 2026-07-13 — BUG FIX: brand icon invisible in the desktop header/footer
+      → every DepleteMark shared ONE svg gradient id, and on ≥lg the first
+      instance sat in the display:none sidebar, so url(#deplete-gold) resolved
+      to a hidden def (empty fill). Now unique per instance via useId.
+- [x] 2026-07-13 — Search consistency: new shared SearchBox (RegionSelect +
+      typeahead + KeyCaps "Ctrl + F") used by the sidebar AND the frontpage;
+      the header pill uses the same KeyCaps (the missing "+" is back) and got
+      a RegionSelect beside it.
+- [x] 2026-07-13 — Header: "Tools" → "LFG Tools", Paste-LFG entry removed
+      (was a duplicate route to Compare) — replaced by a gold CTRL+V tip box
+      under the frontpage search explaining the raider.io LFG paste;
+      Downloads moved into More; Settings is a cog button next to Sign in;
+      top-level nav items have icons (Swords/Eye/Ellipsis).
+- [x] 2026-07-13 — Frontpage: recents panel renamed "Recently checked" and
+      placed beside the search column; changelog removed from the page
+      (reachable via More → What's new and the sidebar footer).
+- [x] 2026-07-13 — Backdrop: `.app-backdrop` on <main> — faint gold glow up
+      top, cool slate corner washes, slightly lifted base; painted on the
+      scroll container so it stays put while content scrolls.
+- [x] 2026-07-13 — Frontend structure audit/consolidation: shared building
+      blocks now render in BOTH chromes — Brand (Logo.tsx), SearchBox/
+      RegionSelect/KeyCaps (SearchBox.tsx), VIEW_LINKS nav table (nav.tsx —
+      header dropdowns, sidebar buttons, home shortcuts and footer links all
+      read it), single App-owned LoginModal + ChangelogModal (sidebar now
+      takes onLogin/onChangelog props). Breakpoint strategy documented in
+      App.tsx: ≥lg = site chrome (AppHeader), <lg = app chrome (top bar +
+      sidebar overlay).
+
+- [x] 2026-07-13 — Header v2 (Arena.gg-style, per ../../arenagg toolkit) →
+      0.0.17: near-FULL-width floating bar, grouped fold-out panels — Tools
+      (Compare / Import screenshot / Paste LFG export w/ gold CTRL+V chip) and
+      More (What's new → ChangelogModal, Settings, Discord) — grid-rows
+      slide-down animation, outside-mousedown/Escape close, active nav states.
+- [x] 2026-07-13 — Footer on EVERY page (new components/Footer.tsx rendered by
+      App below the view) + consistent gutters: all views share the landing
+      page's `max-w-6xl px-6` container (views dropped their own horizontal
+      padding); the profile is a rounded card (PlayerHeader + tabs close it).
+      Profile panels no longer inner-scroll — the page scrolls like a site.
+      FIX en route: hidden HoverTip bubbles (absolute w-72 opacity-0) extended
+      the horizontal scroll area once the panels stopped clipping →
+      overflow-x-hidden on <main>.
+- [x] 2026-07-13 — Profile header responsive rework: name + action buttons +
+      recommendation + M+ score share ONE row at every width (scores are
+      shrink-0 inside the name row, name truncates with a min-width floor);
+      realm/spec/tags wrap below. On phones the big avatar hands over to a
+      small one in the meta row and the score labels compress (Rec / M+).
+      Verified at 390px in headless Chrome: one line, no page h-scroll.
+- [x] 2026-07-13 — Scoutbook → **Watchlist** (nav, view, titles, links).
+- [x] 2026-07-13 — Desktop layout unified → 0.0.16 (user follow-up): the
+      floating glass header is now the chrome for EVERY view ≥lg (new
+      components/AppHeader.tsx, rendered as the first child of <main> with
+      active nav states + a search pill that opens the Ctrl+F modal); the
+      sidebar exists ONLY below lg (overlay) — no more sidebar-on-desktop.
+      Electron min window size dropped 1265×800 → 420×620 so shrinking the
+      desktop app switches to the compact layout like a narrow browser.
+- [x] 2026-07-13 — Tagline → **"Know before you invite"** everywhere: hero,
+      sidebar, README, meta description, addon /deplete help line, footer
+      blurb.
+- [x] 2026-07-13 — Desktop front page reimagined (≥lg): sidebar hidden on the
+      landing view, centered hero + search + shortcut chips, balanced
+      two-column What's-new / Recently-searched grid. Phones/tablets keep the
+      compact left-aligned layout under the mobile top bar.
+- [x] 2026-07-13 — Floating liquid-glass header (testimg.jpg style): brand ·
+      Compare / Import / Scoutbook / Downloads · Discord / Settings / gold
+      Sign in. `.glass` utility (translucent ink + 18px backdrop blur +
+      top highlight); sticky wrapper with pt-4 keeps it detached from the
+      viewport edge while scrolling (pointer-events pass through the gaps).
+      Verified floating over scrolled content in Electron.
+- [x] 2026-07-13 — "What's new" shows ONLY the latest version; "+N more —
+      view the full changelog" opens the ChangelogModal (now exported from
+      Sidebar and reachable from the landing page).
+- [x] 2026-07-13 — Recently searched = the shared instance feed (on web the
+      server DB already made it global across visitors) and now LIVE: the
+      landing page polls every 5s (web only — Electron data can't change
+      externally), and a search that appears mid-visit unfolds at the top
+      (recent-in keyframe: height/slide/gold-flash; rows keyed by
+      id@searchedAt so a re-search remounts and animates too; useNewKeys
+      detects post-hydration keys render-time, StrictMode-safe). Verified in
+      headless Chrome against the web build: /api/invoke write → row animated
+      in at the top with animName=recent-in. Test row removed after.
+- [x] 2026-07-13 — Sign in moved to the TOP on mobile/tablet: gold button in
+      the mobile top bar (LoginModal exported, App owns the state); desktop
+      landing header carries it too. Sidebar footer link kept for working
+      views.
+- [x] 2026-07-13 — Players view → **Scoutbook** (nav button, view title, tab
+      title, footer/home links) with livelier filter chips: Everyone ·
+      Starred · Reviewed · Blacklisted.
+- [x] 2026-07-13 — Scoutbook no longer lists recents: rows come only from
+      favorites + blacklist + reviews (interactions), last-activity =
+      starred/blacklisted/reviewed time. Recents stay in the sidebar.
+- [x] 2026-07-13 — "Meh" review verdict: yellow middle ground (lucide Meh
+      icon) between Would invite and Avoid — type, SQLite validation +
+      summaries aggregate, composer picker, review chips, tab-header counts
+      (~N), Scoutbook verdict column (neutral for the verdict sort). Store
+      test extended (65 green). Live-verified post → chip → Scoutbook → delete.
+- [x] 2026-07-13 — Downloads redesigned as full-width rows: 16px icon tile,
+      title + subtitle, description, gold check-list of feature points, fixed
+      right-side action with the Coming-soon badge; gold edge wash; stacks
+      vertically below md.
+
 - [x] 2026-07-13 — **Rebrand → deplete.info** everywhere: app name "Deplete"
       (package.json, window title, tab titles, welcome/hero, README, DEPLOY),
       sidebar tagline now "Don't get depleted" (replaces "Mythic+ scouting"),

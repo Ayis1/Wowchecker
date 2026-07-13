@@ -351,7 +351,9 @@ export class Store {
       playerId: r.player_id,
       text: r.text,
       createdAt: r.created_at,
-      rating: (r.rating === 'positive' || r.rating === 'negative' ? r.rating : null) as ReviewRating
+      rating: (r.rating === 'positive' || r.rating === 'meh' || r.rating === 'negative'
+        ? r.rating
+        : null) as ReviewRating
     }))
   }
 
@@ -362,7 +364,7 @@ export class Store {
       playerId,
       text: text.trim(),
       createdAt: Date.now(),
-      rating: rating === 'positive' || rating === 'negative' ? rating : null
+      rating: rating === 'positive' || rating === 'meh' || rating === 'negative' ? rating : null
     }
     this.db
       .prepare('INSERT INTO comments (id, player_id, text, created_at, rating) VALUES (?, ?, ?, ?, ?)')
@@ -388,15 +390,17 @@ export class Store {
       .prepare(
         `SELECT player_id, COUNT(*) AS count, MAX(created_at) AS last_at,
                 SUM(CASE WHEN rating = 'positive' THEN 1 ELSE 0 END) AS positive,
+                SUM(CASE WHEN rating = 'meh' THEN 1 ELSE 0 END) AS meh,
                 SUM(CASE WHEN rating = 'negative' THEN 1 ELSE 0 END) AS negative
          FROM comments GROUP BY player_id`
       )
-      .all() as { player_id: string; count: number; last_at: number; positive: number; negative: number }[]
+      .all() as { player_id: string; count: number; last_at: number; positive: number; meh: number; negative: number }[]
     return rows.map((r) => ({
       playerId: r.player_id,
       count: Number(r.count),
       lastAt: Number(r.last_at),
       positive: Number(r.positive),
+      meh: Number(r.meh),
       negative: Number(r.negative)
     }))
   }

@@ -1,6 +1,6 @@
 # Deplete — deplete.info
 
-**Don't get depleted.** An "OP.GG for WoW Mythic+" — scout Mythic+ applicants
+**Know before you invite.** An "OP.GG for WoW Mythic+" — scout Mythic+ applicants
 in seconds: Raider.IO record, Warcraft Logs parses, trend analysis, and an
 explainable weighted recommendation score. Paste a raider.io LFG export to
 rank a whole queue at once, or OCR a Group Finder screenshot.

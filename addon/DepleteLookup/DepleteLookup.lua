@@ -160,7 +160,7 @@ SlashCmdList.DEPLETE = function(msg)
   elseif cmd ~= "" then
     showUrl(urlFromFullName(cmd))
   else
-    print("|cffe8b64aDeplete|r — don't get depleted:")
+    print("|cffe8b64aDeplete|r — know before you invite:")
     print("  /deplete Name-Realm — copy a scouting URL")
     print("  /deplete url <base> — override the site URL (no arg = reset)")
     print("  Or right-click Group Finder applicants / unit frames.")

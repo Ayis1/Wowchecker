@@ -83,3 +83,42 @@ export function parseLfgExport(text: string): LfgExport | null {
   })
   return players.length ? { players, region, stacks } : null
 }
+
+/**
+ * Single-character paste → direct profile lookup. Accepts what the companion
+ * addon copies (any URL ending in /region/realm-slug/Name — raw unicode OR
+ * percent-encoded) plus a bare "region/realm/name" path or a manual
+ * "Name-Realm Name" line. Names keep every letter WoW allows on EU/US realms
+ * (Cyrillic, accents, ø, ñ, …) — \p{L}\p{M} covers them; toLowerCase() is
+ * unicode-aware. Multi-line pastes are never a lookup.
+ */
+const URL_RE = /(?:^|[/\s])(eu|us|kr|tw)\/([a-z0-9-]+)\/([^/?#\s]+)\/?$/i
+// 2–12 letters (any script) with optional combining marks — WoW's name rules
+const NAME_RE = /^[\p{L}\p{M}]{2,12}$/u
+
+export function parseCharacterPaste(text: string, fallbackRegion: Region): CharacterKey | null {
+  const line = text.trim()
+  if (!line || line.includes('\n') || line.length > 200) return null
+
+  const url = line.match(URL_RE)
+  if (url) {
+    let name = url[3]
+    try {
+      name = decodeURIComponent(name)
+    } catch {
+      /* malformed % sequence — treat the raw text as the name */
+    }
+    name = name.toLowerCase()
+    if (!NAME_RE.test(name)) return null
+    return { region: url[1].toLowerCase() as Region, realm: url[2].toLowerCase(), name }
+  }
+
+  // "Name-Realm" / "Name-realm-slug" (names never contain a dash, realms may)
+  const m = line.match(/^([\p{L}\p{M}]{2,12})-(\S.*)$/u)
+  if (m) {
+    const realm = m[2].toLowerCase().replace(/['’]/g, '').replace(/\s+/g, '-')
+    if (!/^[a-z0-9-]+$/.test(realm)) return null // non-latin realm names have latin slugs we can't derive
+    return { region: fallbackRegion, realm, name: m[1].toLowerCase() }
+  }
+  return null
+}

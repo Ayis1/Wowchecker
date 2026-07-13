@@ -1,24 +1,45 @@
 import { useState } from 'react'
-import { ThumbsDown, ThumbsUp, X } from 'lucide-react'
+import { Meh, ThumbsDown, ThumbsUp, X } from 'lucide-react'
 import type { CharacterKey, ReviewRating } from '@shared/types'
 import { fmtDateTime } from '../../format'
 import { playerId, useComments } from '../../hooks/queries'
 import { Card, EmptyState, Skeleton } from '../ui'
 
+/** One visual per verdict — chip, picker and aggregates all pull from here. */
+const VERDICTS: Record<
+  Exclude<ReviewRating, null>,
+  { label: string; icon: (cls: string) => React.ReactNode; chip: string; active: string }
+> = {
+  positive: {
+    label: 'Would invite',
+    icon: (cls) => <ThumbsUp className={cls} />,
+    chip: 'border-emerald-500/30 bg-emerald-500/10 text-emerald-400',
+    active: 'border-emerald-500/40 bg-emerald-500/10 text-emerald-400'
+  },
+  meh: {
+    label: 'Meh',
+    icon: (cls) => <Meh className={cls} />,
+    chip: 'border-yellow-500/30 bg-yellow-500/10 text-yellow-400',
+    active: 'border-yellow-500/40 bg-yellow-500/10 text-yellow-400'
+  },
+  negative: {
+    label: 'Avoid',
+    icon: (cls) => <ThumbsDown className={cls} />,
+    chip: 'border-red-500/30 bg-red-500/10 text-red-400',
+    active: 'border-red-500/40 bg-red-500/10 text-red-400'
+  }
+}
+
 /** Verdict chip on a posted review. */
 export function RatingChip({ rating }: { rating: ReviewRating }): React.JSX.Element | null {
   if (!rating) return null
-  const positive = rating === 'positive'
+  const v = VERDICTS[rating]
   return (
     <span
-      className={`inline-flex items-center gap-1 rounded border px-1.5 py-px font-display text-[9px] font-bold tracking-[0.1em] uppercase ${
-        positive
-          ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-400'
-          : 'border-red-500/30 bg-red-500/10 text-red-400'
-      }`}
+      className={`inline-flex items-center gap-1 rounded border px-1.5 py-px font-display text-[9px] font-bold tracking-[0.1em] uppercase ${v.chip}`}
     >
-      {positive ? <ThumbsUp className="h-2.5 w-2.5" /> : <ThumbsDown className="h-2.5 w-2.5" />}
-      {positive ? 'Would invite' : 'Avoid'}
+      {v.icon('h-2.5 w-2.5')}
+      {v.label}
     </span>
   )
 }
@@ -31,22 +52,21 @@ export function RatingPicker({
   value: ReviewRating
   onChange: (r: ReviewRating) => void
 }): React.JSX.Element {
-  const btn = (r: Exclude<ReviewRating, null>, label: string, icon: React.ReactNode, on: string): React.JSX.Element => (
-    <button
-      onClick={() => onChange(value === r ? null : r)}
-      title={value === r ? 'Click to clear the verdict' : label}
-      className={`flex items-center gap-1.5 rounded-md border px-2 py-1 font-display text-[9.5px] font-semibold tracking-[0.1em] uppercase transition-colors ${
-        value === r ? on : 'border-line-strong text-zinc-500 hover:text-zinc-300'
-      }`}
-    >
-      {icon}
-      {label}
-    </button>
-  )
   return (
     <div className="flex items-center gap-1.5">
-      {btn('positive', 'Would invite', <ThumbsUp className="h-3 w-3" />, 'border-emerald-500/40 bg-emerald-500/10 text-emerald-400')}
-      {btn('negative', 'Avoid', <ThumbsDown className="h-3 w-3" />, 'border-red-500/40 bg-red-500/10 text-red-400')}
+      {(Object.keys(VERDICTS) as Exclude<ReviewRating, null>[]).map((r) => (
+        <button
+          key={r}
+          onClick={() => onChange(value === r ? null : r)}
+          title={value === r ? 'Click to clear the verdict' : VERDICTS[r].label}
+          className={`flex items-center gap-1.5 rounded-md border px-2 py-1 font-display text-[9.5px] font-semibold tracking-[0.1em] uppercase transition-colors ${
+            value === r ? VERDICTS[r].active : 'border-line-strong text-zinc-500 hover:text-zinc-300'
+          }`}
+        >
+          {VERDICTS[r].icon('h-3 w-3')}
+          {VERDICTS[r].label}
+        </button>
+      ))}
     </div>
   )
 }
@@ -66,6 +86,7 @@ export function CommentsTab({ charKey }: { charKey: CharacterKey }): React.JSX.E
   }
 
   const positive = comments.filter((c) => c.rating === 'positive').length
+  const meh = comments.filter((c) => c.rating === 'meh').length
   const negative = comments.filter((c) => c.rating === 'negative').length
 
   return (
@@ -76,6 +97,7 @@ export function CommentsTab({ charKey }: { charKey: CharacterKey }): React.JSX.E
         comments.length > 0 && (
           <span className="flex items-center gap-2 font-mono text-[10px] text-zinc-500">
             {positive > 0 && <span className="text-emerald-400">+{positive}</span>}
+            {meh > 0 && <span className="text-yellow-400">~{meh}</span>}
             {negative > 0 && <span className="text-red-400">−{negative}</span>}
             {comments.length} total
           </span>

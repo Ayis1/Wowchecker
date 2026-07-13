@@ -308,6 +308,8 @@ export interface RecentSearch extends CharacterKey {
   searchedAt: number
   /** M+ rating at search time (Raider.IO) — shown on the landing page's recent list */
   score?: number | null
+  /** portrait at search time (Blizzard render) — landing page rows */
+  avatarUrl?: string | null
 }
 
 export interface FavoritePlayer extends CharacterKey {
@@ -318,7 +320,7 @@ export interface FavoritePlayer extends CharacterKey {
 }
 
 /** Review verdict — legacy comments carry null (plain note, no judgement). */
-export type ReviewRating = 'positive' | 'negative' | null
+export type ReviewRating = 'positive' | 'meh' | 'negative' | null
 
 /** One locally stored review about a player (replaces free-form notes). */
 export interface PlayerComment {
@@ -335,6 +337,7 @@ export interface ReviewSummary {
   count: number
   lastAt: number
   positive: number
+  meh: number
   negative: number
 }
 

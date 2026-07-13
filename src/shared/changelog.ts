@@ -13,6 +13,61 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.0.19',
+    date: '2026-07-13',
+    changes: [
+      'Paste a profile link (the addon\'s "Copy Deplete URL") or "Name-Realm" anywhere with Ctrl+V and that profile opens directly — works with Cyrillic, accented and special-character names.',
+      'The scouting table shows each dungeon\'s DPS (or HPS for healers) from the linked log instead of the timed badge — the key level\'s color already says timed — and numbers in profile tables are right-aligned.',
+      'The region picker now lives inside every search bar (front page, header and mobile), and the search fields share one consistent shape.',
+      'Front page reworked: "Check M+ performance", search and shortcuts left, and the Recently-checked feed — now with portraits — right beside it.',
+      'Header: calmer glass (less gloss), Watchlist and LFG Tools got better icons, and the profile tab bar no longer grows a tiny scrollbar.'
+    ]
+  },
+  {
+    version: '0.0.18',
+    date: '2026-07-13',
+    changes: [
+      'Fixed: the gold logo was invisible in the desktop header and footer (it always worked on phones).',
+      'Header polish: "LFG Tools" (with icons on every menu), Downloads moved into More, Settings is now a cog next to Sign in, and a region picker sits beside the search — which finally shows the proper Ctrl + F keys.',
+      'The front page search matches the small version: region picker + Ctrl+F hint, with a tip box underneath explaining the Ctrl+V LFG paste.',
+      'The "Recently checked" feed (new name) now sits right next to the search; the changelog left the front page — find it under More → What\'s new.',
+      'The app got a backdrop: a faint gold glow and cool corner washes instead of flat black-on-black.'
+    ]
+  },
+  {
+    version: '0.0.17',
+    date: '2026-07-13',
+    changes: [
+      'The header grew into real site navigation: near full width, with fold-out menus — Tools (Compare, screenshot import, the Ctrl+V LFG paste) and More (changelog, Settings, Discord).',
+      'The footer now lives on every page, and every page shares the same centered width as the start page — no more edge-to-edge tables on huge windows.',
+      'The profile header keeps the name, action buttons, recommendation and M+ score on one line at every screen size — everything else wraps below.',
+      'Scoutbook is now the Watchlist.'
+    ]
+  },
+  {
+    version: '0.0.16',
+    date: '2026-07-13',
+    changes: [
+      'One layout everywhere: on big screens EVERY view now uses the floating glass header — the sidebar is gone from desktop entirely (it lives on as the phone/tablet menu).',
+      'The header gained a search box (same as Ctrl+F) and highlights the view you\'re on.',
+      'The desktop app can now be resized all the way down to phone size — shrink the window and it switches to the compact layout, just like a narrow browser.'
+    ]
+  },
+  {
+    version: '0.0.15',
+    date: '2026-07-13',
+    changes: [
+      'New tagline: "Know before you invite" — the hero, sidebar and addon all say what Deplete actually does.',
+      'The start page grew up on desktop: a floating glass header (Compare, Import, Scoutbook, Downloads, Sign in) that stays with you as you scroll, a centered hero and search, and a balanced two-column layout. Phones and tablets keep the compact layout.',
+      '"What\'s new" now shows just the latest version — the full history is one click away.',
+      'The "Recently searched" panel is a live feed: on the website it shows everyone\'s searches, and a search made while you\'re watching slides in at the top.',
+      'Sign in moved to the top bar on phones and tablets (it was buried at the bottom of the menu).',
+      'The Players view is now the Scoutbook: only players you\'ve starred, reviewed or blacklisted — your search history no longer floods it.',
+      'Reviews gained a middle ground: a yellow "Meh" verdict between "Would invite" and "Avoid", counted everywhere verdicts show up.',
+      'Downloads are full-width rows with feature checklists instead of small cards.'
+    ]
+  },
+  {
     version: '0.0.14',
     date: '2026-07-13',
     changes: [

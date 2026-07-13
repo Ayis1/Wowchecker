@@ -1,10 +1,12 @@
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useIsFetching } from '@tanstack/react-query'
-import { Menu, X } from 'lucide-react'
+import { LogIn, Menu, X } from 'lucide-react'
 import type { CharacterKey } from '@shared/types'
-import { parseLfgExport } from '@shared/lfg'
-import { Sidebar } from './components/Sidebar'
-import { DepleteMark } from './components/Logo'
+import { parseCharacterPaste, parseLfgExport } from '@shared/lfg'
+import { ChangelogModal, LoginModal, Sidebar } from './components/Sidebar'
+import { AppHeader } from './components/AppHeader'
+import { Footer } from './components/Footer'
+import { Brand } from './components/Logo'
 import { PlayerHeader } from './components/PlayerHeader'
 import { MythicPlusTab } from './components/tabs/MythicPlusTab'
 import { LogsTab } from './components/tabs/LogsTab'
@@ -39,7 +41,7 @@ function ChunkFallback(): React.JSX.Element {
     </div>
   )
 }
-import { useRecentSearches } from './hooks/queries'
+import { useRecentSearches, useRegion } from './hooks/queries'
 import { useAnalysis } from './hooks/useAnalysis'
 import { api, isWeb } from './api'
 
@@ -141,6 +143,12 @@ export default function App(): React.JSX.Element {
 
   const { character, rio, ranking, tags, settling } = useAnalysis(charKey)
   const { addRecent } = useRecentSearches()
+  // paste-lookup needs the current region without re-registering the listener
+  const { region } = useRegion()
+  const regionRef = useRef(region)
+  useEffect(() => {
+    regionRef.current = region
+  }, [region])
 
   // LFG paste import: Ctrl+V of the raider.io LFG export ANYWHERE creates
   // compare cards for every applicant. While the import's queries settle,
@@ -153,7 +161,18 @@ export default function App(): React.JSX.Element {
       const text = e.clipboardData?.getData('text/plain')
       if (!text) return // image pastes belong to ImportView's own handler
       const res = parseLfgExport(text)
-      if (!res) return
+      if (!res) {
+        // single-line lookup: the addon's copied URL or "Name-Realm" opens
+        // that profile directly — but never hijack a paste aimed at an input
+        const t = e.target as HTMLElement | null
+        if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return
+        const single = parseCharacterPaste(text, regionRef.current)
+        if (single) {
+          e.preventDefault()
+          select(single)
+        }
+        return
+      }
       e.preventDefault()
       setCompareKeys((prev) => {
         const seen = new Set(prev.map((k) => `${k.region}/${k.realm}/${k.name}`))
@@ -207,7 +226,7 @@ export default function App(): React.JSX.Element {
     else if (mode === 'import') document.title = `Import${suffix}`
     else if (mode === 'settings') document.title = `Settings${suffix}`
     else if (mode === 'downloads') document.title = `Downloads${suffix}`
-    else if (mode === 'players') document.title = `Players${suffix}`
+    else if (mode === 'players') document.title = `Watchlist${suffix}`
     else if (character.data) document.title = `${character.data.name} · ${character.data.realmName}${suffix}`
     else if (charKey) document.title = `${charKey.name[0].toUpperCase()}${charKey.name.slice(1)}${suffix}`
     else document.title = 'Deplete — WoW Mythic+ Scouting'
@@ -250,7 +269,8 @@ export default function App(): React.JSX.Element {
         realmName: character.data.realmName,
         className: character.data.className,
         searchedAt: Date.now(),
-        score: rio.data?.scoresBySeason[0]?.scores.all ?? null
+        score: rio.data?.scoresBySeason[0]?.scores.all ?? null,
+        avatarUrl: character.data.avatarUrl
       })
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -280,6 +300,15 @@ export default function App(): React.JSX.Element {
     setNavOpen(false)
   }
 
+  // placeholder account modal — openable from the mobile top bar and the
+  // landing header (the sidebar footer keeps its own instance)
+  const [loginOpen, setLoginOpen] = useState(false)
+  // changelog modal, opened from the header's "More" menu
+  const [changelogOpen, setChangelogOpen] = useState(false)
+
+  // landing view (nothing selected) — the header shows no active nav item there
+  const isHome = mode === 'player' && !charKey
+
   // Web renders as a framed "page" with breathing room; Electron stays edge-to-edge.
   const shell = (
     <div
@@ -289,6 +318,11 @@ export default function App(): React.JSX.Element {
           : 'h-app' /* h-screen would render 15% taller than the window under the global zoom */
       }`}
     >
+      {/* BREAKPOINT STRATEGY (one switch, app-wide): ≥lg is the "site" —
+          floating AppHeader chrome, no sidebar; <lg is the "app" — mobile
+          top bar + slide-in Sidebar. Shared building blocks (Brand, SearchBox,
+          VIEW_LINKS, Footer, modals here) render in BOTH, so a change lands
+          everywhere at once. */}
       <Sidebar
         onSelect={select}
         onHome={goHome}
@@ -296,9 +330,12 @@ export default function App(): React.JSX.Element {
         mode={mode}
         setMode={setModeAndClose}
         open={navOpen}
+        onLogin={() => setLoginOpen(true)}
+        onChangelog={() => setChangelogOpen(true)}
       />
       {/* mobile top bar — only exists below lg (Electron min-width keeps it ≥1100px);
-          carries the brand (→ home) instead of a floating hamburger on bare black */}
+          carries the brand (→ home) and Sign in (top of the mobile nav, not
+          buried in the sidebar footer) */}
       <div className="absolute inset-x-0 top-0 z-30 hidden h-12 items-center gap-2.5 border-b border-line bg-ink-900/95 px-3 backdrop-blur-sm max-lg:flex">
         <button
           onClick={() => setNavOpen((o) => !o)}
@@ -307,11 +344,16 @@ export default function App(): React.JSX.Element {
         >
           {navOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
         </button>
-        <button onClick={goHome} title="Deplete — back to the start page" className="flex items-center gap-2">
-          <DepleteMark className="h-6 w-6" />
-          <span className="font-display text-[12px] font-bold tracking-[0.18em] text-zinc-100 uppercase">
-            Deplete<span className="text-gold-400">.info</span>
-          </span>
+        <button onClick={goHome} title="Deplete — back to the start page" className="group/brand">
+          <Brand mark="h-6 w-6" text="text-[12px]" />
+        </button>
+        <button
+          onClick={() => setLoginOpen(true)}
+          title="Sign in (coming soon)"
+          className="ml-auto flex shrink-0 items-center gap-1.5 rounded-md border border-gold-400/35 bg-gold-400/[0.08] px-2.5 py-1.5 font-display text-[9.5px] font-bold tracking-[0.12em] whitespace-nowrap text-gold-300 uppercase transition-colors hover:border-gold-400/60"
+        >
+          <LogIn className="h-3 w-3" />
+          Sign in
         </button>
       </div>
       {navOpen && (
@@ -320,6 +362,8 @@ export default function App(): React.JSX.Element {
           className="absolute inset-0 z-[35] hidden bg-black/50 max-lg:block"
         />
       )}
+      {loginOpen && <LoginModal onClose={() => setLoginOpen(false)} />}
+      {changelogOpen && <ChangelogModal onClose={() => setChangelogOpen(false)} />}
       {searchOpen && (
         <SearchModal
           onClose={() => setSearchOpen(false)}
@@ -329,7 +373,24 @@ export default function App(): React.JSX.Element {
           }}
         />
       )}
-      <main className="flex min-w-0 flex-1 flex-col overflow-y-auto max-lg:pt-12">
+      {/* overflow-x-hidden: hidden tooltip bubbles (absolute, w-72, opacity-0)
+          otherwise extend the scroll area past the right edge on phones —
+          wide tables/tabs scroll inside their own overflow-x-auto wrappers */}
+      <main className="app-backdrop flex min-w-0 flex-1 flex-col overflow-x-hidden overflow-y-auto max-lg:pt-12">
+        {/* desktop chrome on EVERY view — first child of the scroller so
+            views that scroll the main (home, compare, …) slide beneath it */}
+        <AppHeader
+          mode={mode}
+          isHome={isHome}
+          onMode={setModeAndClose}
+          onHome={goHome}
+          onSearch={() => setSearchOpen(true)}
+          onLogin={() => setLoginOpen(true)}
+          onChangelog={() => setChangelogOpen(true)}
+        />
+        {/* every view shares the landing page's content width — consistent
+            side gutters on all pages; the footer follows at the bottom */}
+        <div className="mx-auto w-full max-w-6xl flex-1 px-6">
         {mode === 'compare' ? (
           <CompareView
             keys={compareKeys}
@@ -363,11 +424,11 @@ export default function App(): React.JSX.Element {
         ) : !charKey ? (
           <HomeView onSelect={select} onMode={setModeAndClose} />
         ) : character.isError ? (
-          <div className="p-6">
+          <div className="py-6">
             <ErrorBox error={character.error} />
           </div>
         ) : (
-          <>
+          <div className="py-5">
             {/* NOTE: keys must differ from the panels div below — same-key
                 siblings break reconciliation (headers duplicated on switch) */}
             <PlayerHeader
@@ -380,9 +441,12 @@ export default function App(): React.JSX.Element {
               tags={tags}
               tagsSettling={settling}
             />
-            {/* tabs */}
+            {/* tabs — closes the profile card that PlayerHeader opens.
+                overflow-y-hidden: the underline bars sit at the very bottom
+                edge; without it overflow-x:auto turns the 1px spill into a
+                vertical scrollbar */}
             <nav
-              className="relative flex gap-1 overflow-x-auto border-b border-line bg-ink-900 px-6"
+              className="relative flex gap-1 overflow-x-auto overflow-y-hidden rounded-b-lg border-x border-b border-line bg-ink-900 px-6"
               onMouseLeave={() => setHoverBar(null)}
             >
               {TABS.map((t) => (
@@ -408,13 +472,13 @@ export default function App(): React.JSX.Element {
               {/* hover preview bar (dim) under the active bar */}
               {hoverBar && (
                 <span
-                  className="pointer-events-none absolute -bottom-px h-[2px] rounded-full bg-zinc-500/50 transition-[left,width] duration-150 ease-out"
+                  className="pointer-events-none absolute bottom-0 h-[2px] rounded-full bg-zinc-500/50 transition-[left,width] duration-150 ease-out"
                   style={{ left: hoverBar.left, width: hoverBar.width }}
                 />
               )}
               {tabBar && (
                 <span
-                  className="pointer-events-none absolute -bottom-px h-[2px] rounded-full bg-gold-400 shadow-[0_0_10px_rgba(232,182,74,0.7)] transition-[left,width] duration-200 ease-out"
+                  className="pointer-events-none absolute bottom-0 h-[2px] rounded-full bg-gold-400 shadow-[0_0_10px_rgba(232,182,74,0.7)] transition-[left,width] duration-200 ease-out"
                   style={{ left: tabBar.left, width: tabBar.width }}
                 />
               )}
@@ -423,7 +487,7 @@ export default function App(): React.JSX.Element {
                 rise animations replay — the swap eases in instead of snapping */}
             <div
               key={`panels:${charKey.region}/${charKey.realm}/${charKey.name}`}
-              className="min-h-0 flex-1 overflow-y-auto p-5"
+              className="pt-5"
             >
               {tab === 'Mythic+' && <MythicPlusTab charKey={charKey} />}
               {tab === 'Warcraft Logs' && <LogsTab charKey={charKey} />}
@@ -436,8 +500,10 @@ export default function App(): React.JSX.Element {
               {tab === 'Statistics' && <StatsTab charKey={charKey} />}
               {tab === 'Reviews' && <CommentsTab charKey={charKey} />}
             </div>
-          </>
+          </div>
         )}
+        </div>
+        <Footer onMode={setModeAndClose} />
       </main>
     </div>
   )

@@ -11,7 +11,7 @@ import type {
   WclMetric
 } from '@shared/types'
 import { ABANDONED_RUNS_ENABLED } from '@shared/flags'
-import { api } from '../api'
+import { api, isWeb } from '../api'
 
 export const playerId = (k: CharacterKey): string => `${k.region}/${k.realm}/${k.name}`
 
@@ -209,9 +209,19 @@ export function useRefreshCharacter(key: CharacterKey | null) {
   }
 }
 
-export function useRecentSearches() {
+/**
+ * Recent searches — one shared list per instance. On the web build the server
+ * DB is shared by every visitor, so this is a GLOBAL feed; `live` polls it
+ * (landing page) so other visitors' searches stream in. Electron data is
+ * local-only — nothing external ever writes it, so polling is pointless there.
+ */
+export function useRecentSearches(opts?: { live?: boolean }) {
   const qc = useQueryClient()
-  const query = useQuery({ queryKey: ['recentSearches'], queryFn: api.getRecentSearches })
+  const query = useQuery({
+    queryKey: ['recentSearches'],
+    queryFn: api.getRecentSearches,
+    refetchInterval: opts?.live && isWeb ? 5000 : undefined
+  })
   const add = useMutation({
     mutationFn: (entry: RecentSearch) => api.addRecentSearch(entry),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['recentSearches'] })

@@ -149,17 +149,19 @@ describe('Store cache (node:sqlite in-memory)', () => {
     store.addComment(PLAYER, 'left after one wipe', 'negative')
     advance(1000)
     store.addComment(PLAYER, 'plain note') // no verdict
+    advance(1000)
+    store.addComment(PLAYER, 'did the job, nothing special', 'meh')
     store.addComment('eu/kazzak/qldurtms', 'solid tank', 'positive')
 
     const comments = store.getComments(PLAYER)
-    expect(comments.map((c) => c.rating)).toEqual([null, 'negative', 'positive']) // newest first
+    expect(comments.map((c) => c.rating)).toEqual(['meh', null, 'negative', 'positive']) // newest first
     // an invalid stored value must never leak out as a rating
-    expect(comments.every((c) => [null, 'positive', 'negative'].includes(c.rating))).toBe(true)
+    expect(comments.every((c) => [null, 'positive', 'meh', 'negative'].includes(c.rating))).toBe(true)
 
     const summaries = store.reviewSummaries()
     expect(summaries).toHaveLength(2)
     const iari = summaries.find((s) => s.playerId === PLAYER)!
-    expect(iari).toMatchObject({ count: 3, positive: 1, negative: 1 })
+    expect(iari).toMatchObject({ count: 4, positive: 1, meh: 1, negative: 1 })
     expect(iari.lastAt).toBe(now)
   })
 })

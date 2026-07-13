@@ -135,30 +135,30 @@ export function LogsTab({ charKey }: { charKey: CharacterKey }): React.JSX.Eleme
                   <thead>
                     <tr className="text-left font-display text-[9.5px] font-semibold tracking-[0.16em] text-zinc-600 uppercase">
                       <SortTh label="Dungeon" k="dungeon" sort={dungeonSort.sort} onSort={dungeonSort.toggle} align="left" />
-                      <SortTh label="Max Key" k="level" sort={dungeonSort.sort} onSort={dungeonSort.toggle} />
-                      <SortTh label="Best @ Max" k="best" sort={dungeonSort.sort} onSort={dungeonSort.toggle} />
-                      <SortTh label="Median @ Max" k="median" sort={dungeonSort.sort} onSort={dungeonSort.toggle} />
-                      <SortTh label="Consistency" k="consistency" sort={dungeonSort.sort} onSort={dungeonSort.toggle} />
-                      <SortTh label="Runs @ Max" k="count" sort={dungeonSort.sort} onSort={dungeonSort.toggle} />
+                      <SortTh label="Max Key" k="level" sort={dungeonSort.sort} onSort={dungeonSort.toggle} align="right" />
+                      <SortTh label="Best @ Max" k="best" sort={dungeonSort.sort} onSort={dungeonSort.toggle} align="right" />
+                      <SortTh label="Median @ Max" k="median" sort={dungeonSort.sort} onSort={dungeonSort.toggle} align="right" />
+                      <SortTh label="Consistency" k="consistency" sort={dungeonSort.sort} onSort={dungeonSort.toggle} align="right" />
+                      <SortTh label="Runs @ Max" k="count" sort={dungeonSort.sort} onSort={dungeonSort.toggle} align="right" />
                     </tr>
                   </thead>
                   <tbody className="selectable text-[12.5px]">
                     {dungeonSort.sorted.map((d) => (
                       <tr key={d.encounterId} className="border-t border-line/60">
                         <td className="py-2 text-zinc-300">{d.encounterName}</td>
-                        <td className="py-2 text-left font-mono font-semibold text-zinc-200">
+                        <td className="py-2 text-right font-mono font-semibold text-zinc-200">
                           +{d.level}
                         </td>
-                        <td className="py-2 text-left text-[14.5px]">
+                        <td className="py-2 text-right text-[14.5px]">
                           <Pct value={d.best} />
                         </td>
-                        <td className="py-2 text-left text-[14.5px]">
+                        <td className="py-2 text-right text-[14.5px]">
                           <Pct value={d.median} />
                         </td>
-                        <td className="py-2 text-left text-[14.5px]">
+                        <td className="py-2 text-right text-[14.5px]">
                           <Pct value={d.consistency} />
                         </td>
-                        <td className="py-2 text-left font-mono text-zinc-500">{d.count}</td>
+                        <td className="py-2 text-right font-mono text-zinc-500">{d.count}</td>
                       </tr>
                     ))}
                   </tbody>

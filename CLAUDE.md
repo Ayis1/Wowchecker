@@ -48,6 +48,103 @@ Font: Lexend only. Companion addon lives in-repo at addon/DepleteLookup.
 
 ## Session log (newest first)
 
+- **2026-07-13 (56)**: User feedback round → 0.0.19, live-verified (Electron +
+  headless-Chrome mobile). Scouting table: Result badge → role-aware
+  throughput (metrics.label + bestPoint.amount; tanks show "Score" since
+  their M+ metric is playerscore); profile-table numerics right-aligned,
+  @+N back to prefix. parseCharacterPaste in shared/lfg.ts: addon URL /
+  region-path / Name-Realm paste → direct profile open; full unicode names
+  (\p{L}{2,12}, unicode toLowerCase), percent-decoding try/catched, input-
+  targeted pastes never hijacked, Cyrillic realm NAMES rejected (can't derive
+  latin slugs). SearchBox = ONE bordered field w/ embedded bare RegionSelect
+  + bare typeahead + KeyCaps (group-focus-within fades caps); header pill got
+  the same embedded region. Tab-bar scrollbar: -bottom-px bars inside
+  overflow-x-auto create a vertical scrollbar — bars at bottom-0 +
+  overflow-y-hidden. Icons: ListChecks/Users, More iconless; import entry
+  reframed to raider.io. Front page per NEW testimg.jpg (Arena.gg landing):
+  left hero "Check M+ performance", PLAYER·CHECKED·RATING recents table w/
+  portraits (RecentSearch.avatarUrl, old rows → initial tiles). Glass
+  de-glossed. 69 tests + typecheck green.
+- **2026-07-13 (55)**: All 9 backlog tasks → 0.0.18, live-verified (Electron
+  desktop + headless-Chrome mobile web). ROOT CAUSE of the invisible desktop
+  logo: duplicated svg gradient id — url(#id) resolves to the FIRST match in
+  the document, and that instance lived in the display:none sidebar on ≥lg
+  → DepleteMark now generates a unique id per instance (useId). Consolidation
+  (the audit): Brand in Logo.tsx, SearchBox/RegionSelect/KeyCaps in
+  SearchBox.tsx (sidebar + frontpage render the SAME search control),
+  VIEW_LINKS table in nav.tsx feeds header dropdowns/sidebar nav/home
+  shortcuts/footer links, modals single-instance in App (Sidebar takes
+  onLogin/onChangelog). Header: LFG Tools (Paste-LFG item removed → CTRL+V
+  tip box under the frontpage search), Downloads in More, Settings cog by
+  Sign in, icons on top-level items, RegionSelect in the bar. Frontpage:
+  "Recently checked" beside search, changelog gone. `.app-backdrop` washes
+  on <main> (scroll-container backgrounds don't scroll with content — free
+  fixed-glow effect). Breakpoint strategy documented in App.tsx (≥lg site
+  chrome / <lg app chrome). 65 tests + typecheck green.
+- **2026-07-13 (54)**: Backlog triage only — 9 user tasks added to TASKS.md:
+  brand icon invisible on desktop header/footer (suspect: duplicate
+  `deplete-gold` gradient id resolving to the display:none sidebar's def),
+  Ctrl+F cap consistency (+ missing in header pill, hint absent on frontpage
+  search), region select for header+frontpage search, Tools → "LFG Tools"
+  (drop Paste-LFG item → Ctrl+V tip box under frontpage search), Downloads
+  into More + Settings out as a cog beside Sign in, icons on top-level nav
+  items, recents panel beside search retitled "Recently checked" + changelog
+  off the frontpage, background ideas vs black-on-black, and a full frontend
+  structure audit to unify the 3× chrome (AppHeader/top bar/sidebar) into
+  shared single-path components. No app code changed.
+- **2026-07-13 (53)**: Header v2 + site-ification → 0.0.17. Arena.gg-style
+  header (design source: ../../arenagg/ui-toolkit Header component): full-width
+  floating glass bar, fold-out panels (Tools w/ CTRL+V item, More w/ changelog/
+  Settings/Discord; grid-rows animation, outside-MOUSEDOWN close — .click() in
+  tests won't close it). Footer.tsx on every view; all views share the
+  `max-w-6xl px-6` container (views use py-* only now); profile = rounded card,
+  panels flow (no inner scroll). PlayerHeader: scores are shrink-0 INSIDE the
+  non-wrapping name row (name truncate + min-w-14 floor — without the floor it
+  collapses to 0), phone: big avatar → small avatar in meta row, labels → Rec/
+  M+. KEY FIX: hidden HoverTips (absolute w-72 opacity-0) widened main's
+  scroll area once panels stopped clipping → overflow-x-hidden on <main>
+  (wide tables/tabs have their own overflow-x-auto). Scoutbook → Watchlist.
+  GOTCHA reconfirmed the hard way: NEVER Emulation-override the user's
+  Electron window (sticks until app restart, restarted dev twice) — use
+  headless Chrome + the web build for viewport testing. probe pattern:
+  compare rect.right/1.15 (zoom!) vs main edge to find h-overflow sources.
+  65 tests + typecheck green.
+- **2026-07-13 (52)**: User follow-up → 0.0.16: desktop = glass header on
+  EVERY view (new AppHeader.tsx as first child of <main>: active nav, search
+  pill → SearchModal, Sign in); sidebar is now max-lg-only (lg:hidden always,
+  desktopHidden prop removed); Electron min window 1265×800 → 420×620 so a
+  real resize crosses the lg breakpoint into the compact layout. Live-verified
+  profile/compare/narrow. GOTCHA: Emulation.setDeviceMetricsOverride on the
+  Electron window STICKS after the CDP session closes and
+  clearDeviceMetricsOverride from a new session does NOT undo it — the only
+  reliable reset is restarting Electron (respshot.mjs must clear on the SAME
+  connection). Browser.getWindowForTarget/setWindowBounds are unsupported in
+  Electron's CDP — physical resize can't be driven remotely. 65 tests +
+  typecheck green.
+- **2026-07-13 (51)**: All 11 backlog tasks cleared → 0.0.15, live-verified
+  (Electron CDP + headless Chrome on the web build). Tagline → "Know before
+  you invite"; Players → Scoutbook (recents dropped — favorites/blacklist/
+  reviews only); 'meh' review verdict (yellow, neutral in verdict sort; store
+  summaries grew a meh count). Landing ≥lg: sidebar hidden via new
+  Sidebar `desktopHidden` prop, floating `.glass` header (sticky wrapper w/
+  pt-4 gap + pointer-events-none so clicks pass through the gutters),
+  centered hero, ONE what's-new entry (ChangelogModal + LoginModal now
+  exported from Sidebar; App owns loginOpen for the mobile top bar's gold
+  Sign in). Recents feed: global via the shared web DB already, 5s poll
+  (web-only, gated on isWeb) + recent-in max-height keyframe; rows keyed
+  `id@searchedAt` so re-searches remount+animate; useNewKeys does RENDER-time
+  detection against an effect-updated snapshot (class must exist at mount or
+  the row flashes; StrictMode-safe because Set adds are idempotent).
+  TOOLING: `document.execCommand('insertText')` after .focus() DOES drive
+  React textareas over CDP (no Input.dispatch needed, unlike the typeahead
+  in session 22). Downloads = full-width rows. 65 tests + typecheck green. — 9 user tasks added to TASKS.md:
+  new tagline (user hates "Don't get depleted"), desktop frontpage
+  reimagining, floating liquid-glass sticky header per testimg.jpg (Arena.gg
+  style, large screens), single "What's new" entry, Recently-searched from
+  ALL visitors w/ smooth live insert (needs server poll/push — none exists),
+  mobile login → top, Players view rename + drop recents, "meh" middle
+  review verdict, Downloads → full-width rows. No app code changed.
+
 - **2026-07-13 (52)**: PROD BUG FIX (user screenshot: NS_ERROR_REDIRECT_LOOP
   between deplete.info and www.deplete.info) — Render's edge redirects the
   non-primary custom domain to the primary (apex → www here) BEFORE the app

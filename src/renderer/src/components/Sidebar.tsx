@@ -13,18 +13,16 @@ import {
 import type { CharacterKey, FavoritePlayer, Region } from '@shared/types'
 import { APP_VERSION, CHANGELOG } from '@shared/changelog'
 import { CLASS_COLORS } from '@shared/wow'
-import { CharacterTypeahead } from './CharacterTypeahead'
-import { DepleteMark } from './Logo'
+import { Brand } from './Logo'
+import { VIEW_LINKS } from './nav'
+import { SearchBox } from './SearchBox'
 import {
   useBlacklist,
   useCommentedIds,
   useFavorites,
-  useRecentSearches,
-  useRegion
+  useRecentSearches
 } from '../hooks/queries'
 import type { ViewMode } from '../App'
-
-const REGIONS: Region[] = ['eu', 'us', 'kr', 'tw']
 
 /** Discord's mark — lucide dropped brand icons, so it's inlined (CSP-safe). */
 export function DiscordIcon({ className = '' }: { className?: string }): React.JSX.Element {
@@ -36,10 +34,10 @@ export function DiscordIcon({ className = '' }: { className?: string }): React.J
 }
 
 /**
- * Version history modal, opened from the sidebar footer. The latest version is
- * expanded; older entries fold into accordions (click a header to toggle).
+ * Version history modal, opened from the sidebar footer and the landing page.
+ * The latest version is expanded; older entries fold into accordions.
  */
-function ChangelogModal({ onClose }: { onClose: () => void }): React.JSX.Element {
+export function ChangelogModal({ onClose }: { onClose: () => void }): React.JSX.Element {
   const [expanded, setExpanded] = useState<Set<string>>(
     () => new Set([CHANGELOG[0]?.version])
   )
@@ -133,9 +131,10 @@ function ChangelogModal({ onClose }: { onClose: () => void }): React.JSX.Element
 
 /**
  * Placeholder account modal — accounts don't exist yet, nothing is submitted
- * anywhere. The UI is here so the flow has a home when they do.
+ * anywhere. The UI is here so the flow has a home when they do. Opened from
+ * the sidebar footer, the mobile top bar and the landing header.
  */
-function LoginModal({ onClose }: { onClose: () => void }): React.JSX.Element {
+export function LoginModal({ onClose }: { onClose: () => void }): React.JSX.Element {
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
       if (e.key === 'Escape') onClose()
@@ -189,54 +188,6 @@ function LoginModal({ onClose }: { onClose: () => void }): React.JSX.Element {
   )
 }
 
-/**
- * Custom region dropdown — a native <select> can't animate its chevron or
- * control its padding. Chevron rotates while open; closes on blur/pick.
- */
-function RegionSelect({
-  region,
-  setRegion
-}: {
-  region: Region
-  setRegion: (r: Region) => void
-}): React.JSX.Element {
-  const [open, setOpen] = useState(false)
-  return (
-    <div className="relative shrink-0">
-      <button
-        onClick={() => setOpen((o) => !o)}
-        onBlur={() => setTimeout(() => setOpen(false), 120)}
-        className="flex h-9 items-center gap-1.5 rounded-md border border-line-strong bg-ink-800 pr-2.5 pl-2.5 font-display text-[11px] text-zinc-300 uppercase outline-none focus:border-gold-400/60"
-      >
-        {region.toUpperCase()}
-        <ChevronDown
-          className={`h-3 w-3 text-zinc-500 transition-transform duration-150 ${open ? 'rotate-180' : ''}`}
-        />
-      </button>
-      {open && (
-        <ul className="pop absolute z-30 mt-1 w-full min-w-full overflow-hidden rounded-md border border-line-strong bg-ink-750 py-1 shadow-xl shadow-black/50">
-          {REGIONS.map((r) => (
-            <li key={r}>
-              <button
-                onMouseDown={(e) => {
-                  e.preventDefault()
-                  setRegion(r)
-                  setOpen(false)
-                }}
-                className={`w-full px-2.5 py-1.5 text-left font-display text-[11px] uppercase transition-colors ${
-                  r === region ? 'bg-gold-400/15 text-gold-300' : 'text-zinc-400 hover:bg-white/[0.04] hover:text-zinc-200'
-                }`}
-              >
-                {r.toUpperCase()}
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
-  )
-}
-
 interface SidebarEntry {
   region: Region
   realm: string
@@ -262,7 +213,9 @@ export function Sidebar({
   selected,
   mode,
   setMode,
-  open = false
+  open = false,
+  onLogin,
+  onChangelog
 }: {
   onSelect: (key: CharacterKey) => void
   /** brand click — return to the landing view */
@@ -270,17 +223,17 @@ export function Sidebar({
   selected: CharacterKey | null
   mode: ViewMode
   setMode: (m: ViewMode) => void
-  /** below lg the sidebar is an overlay; `open` slides it in (≥lg it's always visible) */
+  /** `open` slides the overlay in (the sidebar only exists below lg) */
   open?: boolean
+  /** the modals live in App (one instance serves every chrome) */
+  onLogin: () => void
+  onChangelog: () => void
 }): React.JSX.Element {
-  const { region, setRegion } = useRegion()
   const { recents, loading: recentsLoading } = useRecentSearches()
   const { favorites, toggleFavorite, loading: favsLoading } = useFavorites()
   const { isListed } = useBlacklist()
   const { hasComments } = useCommentedIds()
   const [dragOverFavs, setDragOverFavs] = useState(false)
-  const [changelogOpen, setChangelogOpen] = useState(false)
-  const [loginOpen, setLoginOpen] = useState(false)
 
   // favorites are pinned above — repeating them under Recent is just noise
   const favIds = new Set(favorites.map((f) => `${f.region}/${f.realm}/${f.name}`))
@@ -408,59 +361,37 @@ export function Sidebar({
 
   return (
     <aside
-      className={`flex h-full w-[280px] shrink-0 flex-col border-r border-line bg-ink-900 max-lg:absolute max-lg:inset-y-0 max-lg:left-0 max-lg:z-40 max-lg:shadow-2xl max-lg:shadow-black/60 max-lg:transition-transform max-lg:duration-200 ${
-        open ? '' : 'max-lg:-translate-x-full'
+      /* small screens ONLY — desktop (≥lg) chrome is the floating AppHeader */
+      className={`absolute inset-y-0 left-0 z-40 flex h-full w-[280px] shrink-0 flex-col border-r border-line bg-ink-900 shadow-2xl shadow-black/60 transition-transform duration-200 lg:hidden ${
+        open ? '' : '-translate-x-full'
       }`}
     >
       {/* brand — clicking it always returns to the home view */}
       <button
         onClick={onHome}
         title="Deplete — back to the start page"
-        className="group/brand flex items-center gap-2.5 px-4 pt-4 pb-3 text-left transition-colors"
+        className="group/brand px-4 pt-4 pb-3 text-left transition-colors"
       >
-        <DepleteMark className="h-8 w-8 shrink-0 drop-shadow-[0_0_8px_rgba(232,182,74,0.25)] transition-transform duration-300 group-hover/brand:scale-110" />
-        <div>
-          <div className="font-display text-[15px] font-bold tracking-[0.16em] text-zinc-100 uppercase transition-colors group-hover/brand:text-gold-300">
-            Deplete<span className="text-gold-400">.info</span>
-          </div>
-          <div className="text-[9.5px] tracking-[0.18em] text-zinc-500 uppercase">
-            Don't get depleted
-          </div>
-        </div>
+        <Brand mark="h-8 w-8" text="text-[15px]" tagline />
       </button>
 
       {/* mode nav */}
       <div className="space-y-1 px-3 pb-2.5">
         <div className="flex gap-1">
           {navBtn('player', 'Profile')}
-          {navBtn('compare', 'Compare')}
-          {navBtn('import', 'Import')}
+          {navBtn('compare', VIEW_LINKS.compare.label, VIEW_LINKS.compare.description)}
+          {navBtn('import', 'Import', VIEW_LINKS.import.description)}
         </div>
         <div className="flex gap-1">
-          {navBtn('players', 'Players', 'Everyone you have interacted with — blacklist, reviews, favorites')}
+          {navBtn('players', VIEW_LINKS.players.label, VIEW_LINKS.players.description)}
           {navBtn('settings', <Settings key="s" className="h-3.5 w-3.5" />, 'Settings')}
         </div>
       </div>
 
-      {/* search — no instructions, the typeahead speaks for itself */}
+      {/* search — the same control the landing page uses, sidebar-sized */}
       <div className="border-y border-line bg-ink-850/60 px-4 py-3.5">
-        <div className="relative flex gap-1.5">
-          <RegionSelect region={region} setRegion={setRegion} />
-          {/* key-cap hint INSIDE the input (fades while typing via :has) */}
-          <div className="relative min-w-0 flex-1 has-[input:focus]:[&>span]:opacity-0">
-            {/* short placeholder: the full "Search character…" collided with the key caps */}
-            <CharacterTypeahead onSelect={onSelect} placeholder="Search…" inputClassName="h-9 pr-[78px]" />
-            <span className="pointer-events-none absolute top-1/2 right-2 flex -translate-y-1/2 items-center gap-1 transition-opacity duration-200">
-              <kbd className="rounded border border-line-strong border-b-2 bg-ink-750 px-1 py-px font-mono text-[9px] leading-none text-zinc-500">
-                Ctrl
-              </kbd>
-              <span className="text-[9px] leading-none text-zinc-500">+</span>
-              <kbd className="rounded border border-line-strong border-b-2 bg-ink-750 px-1 py-px font-mono text-[9px] leading-none text-zinc-500">
-                F
-              </kbd>
-            </span>
-          </div>
-        </div>
+        {/* short placeholder: the full "Search character…" collided with the key caps */}
+        <SearchBox onSelect={onSelect} placeholder="Search…" />
       </div>
       {/* LFG paste shortcut — its own gold-tinted strip, clearly not part of
           the search box above */}
@@ -523,7 +454,7 @@ export function Sidebar({
         </button>
         <div className="mt-2 flex items-center gap-3">
           <button
-            onClick={() => setChangelogOpen(true)}
+            onClick={onChangelog}
             title="What changed in each version"
             className="flex items-center gap-1.5 text-[10.5px] tracking-wide text-zinc-500 transition-colors duration-300 hover:text-gold-300"
           >
@@ -540,7 +471,7 @@ export function Sidebar({
             <DiscordIcon className="h-3.5 w-3.5" />
           </a>
           <button
-            onClick={() => setLoginOpen(true)}
+            onClick={onLogin}
             title="Sign in (coming soon)"
             className="flex items-center gap-1 text-[10.5px] tracking-wide text-zinc-500 transition-colors duration-300 hover:text-gold-300"
           >
@@ -555,8 +486,6 @@ export function Sidebar({
           Blizzard Entertainment.
         </p>
       </div>
-      {changelogOpen && <ChangelogModal onClose={() => setChangelogOpen(false)} />}
-      {loginOpen && <LoginModal onClose={() => setLoginOpen(false)} />}
     </aside>
   )
 }

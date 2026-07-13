@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { parseLfgExport } from '@shared/lfg'
+import { parseCharacterPaste, parseLfgExport } from '@shared/lfg'
 
 const SAMPLE = JSON.stringify({
   group: ['1-Iari-ravencrest'],
@@ -75,5 +75,52 @@ describe('parseLfgExport', () => {
     )!
     expect(res.region).toBe('eu')
     expect(res.players).toHaveLength(1)
+  })
+})
+
+describe('parseCharacterPaste', () => {
+  it('parses the addon URL (raw unicode name, any base)', () => {
+    expect(parseCharacterPaste('https://deplete.info/eu/howling-fjord/Стонподруг', 'us')).toEqual({
+      region: 'eu',
+      realm: 'howling-fjord',
+      name: 'стонподруг'
+    })
+    expect(parseCharacterPaste('http://localhost:8787/us/area-52/Mekø/', 'eu')).toEqual({
+      region: 'us',
+      realm: 'area-52',
+      name: 'mekø'
+    })
+  })
+
+  it('parses percent-encoded names and bare region paths', () => {
+    expect(
+      parseCharacterPaste('https://deplete.info/eu/gordunni/%D0%A1%D1%82%D0%BE%D0%BD', 'eu')
+    ).toEqual({ region: 'eu', realm: 'gordunni', name: 'стон' })
+    expect(parseCharacterPaste('eu/twisting-nether/Fazo', 'us')).toEqual({
+      region: 'eu',
+      realm: 'twisting-nether',
+      name: 'fazo'
+    })
+  })
+
+  it('parses "Name-Realm" with the fallback region (accents, apostrophes, spaces)', () => {
+    expect(parseCharacterPaste("Björn-Twisting Nether", 'eu')).toEqual({
+      region: 'eu',
+      realm: 'twisting-nether',
+      name: 'björn'
+    })
+    expect(parseCharacterPaste("Ayis-Mal'Ganis", 'us')).toEqual({
+      region: 'us',
+      realm: 'malganis',
+      name: 'ayis'
+    })
+  })
+
+  it('rejects multi-line text, prose and LFG exports', () => {
+    expect(parseCharacterPaste('Fazo-twisting-nether\nIari-ravencrest', 'eu')).toBeNull()
+    expect(parseCharacterPaste('hello world this is not a character', 'eu')).toBeNull()
+    expect(parseCharacterPaste(SAMPLE, 'eu')).toBeNull()
+    // Cyrillic realm NAMES have latin slugs we cannot derive — must not guess
+    expect(parseCharacterPaste('Стон-Гордунни', 'eu')).toBeNull()
   })
 })

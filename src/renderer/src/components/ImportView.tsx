@@ -211,7 +211,7 @@ export function ImportView({
     : []
 
   return (
-    <div className="space-y-4 p-5">
+    <div className="space-y-4 py-5">
       <Card title="Import Group Finder screenshot" className="rise rise-1">
         <div
           onDragOver={(e) => e.preventDefault()}

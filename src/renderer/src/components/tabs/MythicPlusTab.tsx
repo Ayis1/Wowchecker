@@ -6,7 +6,7 @@ import { isTimed } from '@shared/analysis/reliability'
 import type { LevelParseStats } from '@shared/analysis/dungeons'
 import { levelParseStats } from '@shared/analysis/dungeons'
 import { ABANDONED_RUNS_ENABLED } from '@shared/flags'
-import { fmtDuration, fmtPct, fmtRelative } from '../../format'
+import { fmtAmount, fmtDuration, fmtPct, fmtRelative } from '../../format'
 import { useAnalysis } from '../../hooks/useAnalysis'
 import { useFightStats } from '../../hooks/queries'
 import {
@@ -81,7 +81,7 @@ interface ScoutRow {
 }
 
 export function MythicPlusTab({ charKey }: { charKey: CharacterKey }): React.JSX.Element {
-  const { character, rio, timeline, abandon, keyRuns, wclDegraded, bestParseAvg, bestKeyFights, specDef, specMetric, fightStats: fightStatsQuery } =
+  const { character, rio, timeline, abandon, keyRuns, wclDegraded, bestParseAvg, bestKeyFights, specDef, specMetric, metrics, fightStats: fightStatsQuery } =
     useAnalysis(charKey)
 
   // M+ timeline points grouped per dungeon for the scouting table join
@@ -133,7 +133,7 @@ export function MythicPlusTab({ charKey }: { charKey: CharacterKey }): React.JSX
   const scoutSort = useTableSort(scoutRows, {
     dungeon: (r) => r.run.dungeon,
     key: (r) => r.run.mythicLevel,
-    result: (r) => (isTimed(r.run) ? r.run.numKeystoneUpgrades : -1),
+    amount: (r) => r.bestPoint?.amount,
     best: (r) => r.stats?.best,
     consistency: (r) => r.stats?.consistency,
     deaths: (r) => r.fight?.deaths,
@@ -365,13 +365,16 @@ export function MythicPlusTab({ charKey }: { charKey: CharacterKey }): React.JSX
             <thead>
               <tr className="text-left font-display text-[9.5px] font-semibold tracking-[0.16em] text-zinc-600 uppercase">
                 <SortTh label="Dungeon" k="dungeon" sort={scoutSort.sort} onSort={scoutSort.toggle} align="left" />
-                <SortTh label="Best Key" k="key" sort={scoutSort.sort} onSort={scoutSort.toggle} />
-                <SortTh label="Result" k="result" sort={scoutSort.sort} onSort={scoutSort.toggle} align="center" />
-                <SortTh label="Best Parse" k="best" sort={scoutSort.sort} onSort={scoutSort.toggle} />
-                <SortTh label="Consistency" k="consistency" sort={scoutSort.sort} onSort={scoutSort.toggle} />
-                <SortTh label="Deaths" k="deaths" sort={scoutSort.sort} onSort={scoutSort.toggle} />
-                <SortTh label="Interrupts" k="interrupts" sort={scoutSort.sort} onSort={scoutSort.toggle} />
-                <SortTh label={specDef.header} k="spec" sort={scoutSort.sort} onSort={scoutSort.toggle} />
+                <SortTh label="Best Key" k="key" sort={scoutSort.sort} onSort={scoutSort.toggle} align="right" />
+                {/* role-aware throughput of the linked best-parse fight
+                    (replaces the timed/depleted badge — Best Key color already
+                    carries timed-ness) */}
+                <SortTh label={metrics.label} k="amount" sort={scoutSort.sort} onSort={scoutSort.toggle} align="right" />
+                <SortTh label="Best Parse" k="best" sort={scoutSort.sort} onSort={scoutSort.toggle} align="right" />
+                <SortTh label="Consistency" k="consistency" sort={scoutSort.sort} onSort={scoutSort.toggle} align="right" />
+                <SortTh label="Deaths" k="deaths" sort={scoutSort.sort} onSort={scoutSort.toggle} align="right" />
+                <SortTh label="Interrupts" k="interrupts" sort={scoutSort.sort} onSort={scoutSort.toggle} align="right" />
+                <SortTh label={specDef.header} k="spec" sort={scoutSort.sort} onSort={scoutSort.toggle} align="right" />
               </tr>
             </thead>
             <tbody className="selectable text-[12.5px]">
@@ -384,28 +387,28 @@ export function MythicPlusTab({ charKey }: { charKey: CharacterKey }): React.JSX
                       {run.dungeon}
                     </td>
                     <td
-                      className="py-2 text-left font-display text-[15px] font-bold"
+                      className="py-2 text-right font-display text-[15px] font-bold"
                       style={{ color: isTimed(run) ? scoreColor(score) : '#71717a' }}
+                      title={isTimed(run) ? `timed (+${run.numKeystoneUpgrades})` : 'depleted'}
                     >
                       +{run.mythicLevel}
                     </td>
-                    <td className="py-2 text-center">
-                      <RunBadge run={run} />
+                    <td className="py-2 text-right font-mono text-[13px] font-semibold text-zinc-300">
+                      {row.bestPoint ? fmtAmount(row.bestPoint.amount) : <span className="text-zinc-600">—</span>}
                     </td>
-                    <td className="py-2 text-left">
-                      {/* number leads so every row shares the column's left edge;
-                          the off-level marker trails as a suffix */}
-                      {stats ? pct(stats.best) : <span className="text-zinc-600">—</span>}
+                    <td className="py-2 text-right">
+                      {/* off-level marker LEADS so the numbers stay right-anchored */}
                       {offLevel && (
-                        <span className="ml-1.5 text-[10px] text-zinc-600">@+{stats!.level}</span>
+                        <span className="mr-1.5 text-[10px] text-zinc-600">@+{stats!.level}</span>
                       )}
+                      {stats ? pct(stats.best) : <span className="text-zinc-600">—</span>}
                     </td>
-                    <td className="py-2 text-left">
+                    <td className="py-2 text-right">
                       {stats ? pct(stats.consistency) : <span className="text-zinc-600">—</span>}
                     </td>
-                    <td className="py-2 text-left">{fightCell(row, 'deaths')}</td>
-                    <td className="py-2 text-left">{fightCell(row, 'interrupts')}</td>
-                    <td className="py-2 text-left">
+                    <td className="py-2 text-right">{fightCell(row, 'deaths')}</td>
+                    <td className="py-2 text-right">{fightCell(row, 'interrupts')}</td>
+                    <td className="py-2 text-right">
                       {(() => {
                         if (!row.fight)
                           return fightStats.isLoading && row.bestPoint ? (
@@ -455,11 +458,11 @@ export function MythicPlusTab({ charKey }: { charKey: CharacterKey }): React.JSX
             <thead>
               <tr className="text-left font-display text-[9.5px] font-semibold tracking-[0.16em] text-zinc-600 uppercase">
                 <SortTh label="Dungeon" k="dungeon" sort={recentSort.sort} onSort={recentSort.toggle} align="left" />
-                <SortTh label="Key" k="key" sort={recentSort.sort} onSort={recentSort.toggle} />
+                <SortTh label="Key" k="key" sort={recentSort.sort} onSort={recentSort.toggle} align="right" />
                 <SortTh label="Result" k="result" sort={recentSort.sort} onSort={recentSort.toggle} align="center" />
-                <SortTh label="Time" k="time" sort={recentSort.sort} onSort={recentSort.toggle} />
-                <SortTh label="Score" k="score" sort={recentSort.sort} onSort={recentSort.toggle} />
-                <SortTh label="When" k="when" sort={recentSort.sort} onSort={recentSort.toggle} />
+                <SortTh label="Time" k="time" sort={recentSort.sort} onSort={recentSort.toggle} align="right" />
+                <SortTh label="Score" k="score" sort={recentSort.sort} onSort={recentSort.toggle} align="right" />
+                <SortTh label="When" k="when" sort={recentSort.sort} onSort={recentSort.toggle} align="right" />
               </tr>
             </thead>
             <tbody className="selectable text-[12.5px]">
@@ -472,19 +475,19 @@ export function MythicPlusTab({ charKey }: { charKey: CharacterKey }): React.JSX
                       <span className="mr-1 inline-flex w-4 align-middle">{url && <ExternalLink className="h-3 w-3 text-zinc-600" />}</span>
                       {run.dungeon}
                     </td>
-                    <td className="py-1.5 text-left font-mono font-semibold text-zinc-200">
+                    <td className="py-1.5 text-right font-mono font-semibold text-zinc-200">
                       +{run.mythicLevel}
                     </td>
                     <td className="py-1.5 text-center">
                       <RunBadge run={run} />
                     </td>
-                    <td className="py-1.5 text-left font-mono text-[11.5px] text-zinc-500">
+                    <td className="py-1.5 text-right font-mono text-[11.5px] text-zinc-500">
                       {fmtDuration(run.clearTimeMs)}
                     </td>
-                    <td className="py-1.5 text-left font-mono text-zinc-400">
+                    <td className="py-1.5 text-right font-mono text-zinc-400">
                       {run.score ? run.score.toFixed(1) : '—'}
                     </td>
-                    <td className="py-1.5 text-left text-[11.5px] text-zinc-500">
+                    <td className="py-1.5 text-right text-[11.5px] text-zinc-500">
                       {fmtRelative(run.completedAt)}
                     </td>
                   </LogRow>

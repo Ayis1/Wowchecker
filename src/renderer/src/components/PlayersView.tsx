@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Ban, MessageSquare, Star, ThumbsDown, ThumbsUp } from 'lucide-react'
+import { Ban, Meh, MessageSquare, Star, ThumbsDown, ThumbsUp } from 'lucide-react'
 import type { CharacterKey, Region } from '@shared/types'
 import { CLASS_COLORS } from '@shared/wow'
 import { capitalize, fmtRelative } from '../format'
@@ -7,13 +7,12 @@ import {
   playerId,
   useBlacklist,
   useFavorites,
-  useRecentSearches,
   useReviewSummaries
 } from '../hooks/queries'
 import { ChipGroup } from './kit'
 import { Card, EmptyState, SortTh, useTableSort } from './ui'
 
-type Filter = 'all' | 'favorites' | 'reviewed' | 'blacklisted'
+type Filter = 'all' | 'starred' | 'reviewed' | 'blacklisted'
 
 interface OverviewRow {
   key: CharacterKey
@@ -24,9 +23,10 @@ interface OverviewRow {
   isBlacklisted: boolean
   reviewCount: number
   positive: number
+  meh: number
   negative: number
-  lastReviewAt: number | null
-  lastSearchedAt: number | null
+  /** most recent interaction: review posted / starred / blacklisted */
+  lastActivityAt: number | null
 }
 
 /** Fallback display fields for players known ONLY from a review row's id. */
@@ -42,17 +42,15 @@ function fromId(id: string): { key: CharacterKey; displayName: string; realmName
 }
 
 /**
- * Unified overview of every player this Deplete instance has interacted with:
- * searches, favorites, blacklist entries and reviews merged into one table
- * with quick filters. The "Blacklisted" filter is the blacklist overview; the
- * "Reviewed" filter shows everyone with at least one review.
+ * The Watchlist: every player you've actually taken a position on — reviewed,
+ * starred or blacklisted. Deliberately NOT a search history (recents stay in
+ * the sidebar); a player earns a row here through an interaction.
  */
 export function PlayersView({
   onOpenProfile
 }: {
   onOpenProfile: (k: CharacterKey, atTab?: 'Reviews') => void
 }): React.JSX.Element {
-  const { recents } = useRecentSearches()
   const { favorites } = useFavorites()
   const { blacklist } = useBlacklist()
   const { summaries } = useReviewSummaries()
@@ -78,9 +76,9 @@ export function PlayersView({
           isBlacklisted: false,
           reviewCount: 0,
           positive: 0,
+          meh: 0,
           negative: 0,
-          lastReviewAt: null,
-          lastSearchedAt: null
+          lastActivityAt: null
         }
         map.set(id, row)
       } else if (!row.className && className) {
@@ -88,12 +86,19 @@ export function PlayersView({
       }
       return row
     }
-    for (const r of recents) {
-      const row = ensure(r, r.displayName, r.realmName, r.className)
-      row.lastSearchedAt = Math.max(row.lastSearchedAt ?? 0, r.searchedAt)
+    const touch = (row: OverviewRow, at: number | null | undefined): void => {
+      if (at) row.lastActivityAt = Math.max(row.lastActivityAt ?? 0, at)
     }
-    for (const f of favorites) ensure(f, f.displayName, f.realmName, f.className).isFavorite = true
-    for (const b of blacklist) ensure(b, b.displayName, b.realmName, b.className).isBlacklisted = true
+    for (const f of favorites) {
+      const row = ensure(f, f.displayName, f.realmName, f.className)
+      row.isFavorite = true
+      touch(row, f.addedAt)
+    }
+    for (const b of blacklist) {
+      const row = ensure(b, b.displayName, b.realmName, b.className)
+      row.isBlacklisted = true
+      touch(row, b.addedAt)
+    }
     for (const s of summaries) {
       const known = map.get(s.playerId)
       const base = known ?? (() => {
@@ -103,15 +108,16 @@ export function PlayersView({
       if (!base) continue
       base.reviewCount = s.count
       base.positive = s.positive
+      base.meh = s.meh
       base.negative = s.negative
-      base.lastReviewAt = s.lastAt
+      touch(base, s.lastAt)
     }
     return [...map.values()]
-  }, [recents, favorites, blacklist, summaries])
+  }, [favorites, blacklist, summaries])
 
   const filtered = useMemo(() => {
     switch (filter) {
-      case 'favorites':
+      case 'starred':
         return rows.filter((r) => r.isFavorite)
       case 'reviewed':
         return rows.filter((r) => r.reviewCount > 0)
@@ -130,31 +136,42 @@ export function PlayersView({
       realm: (r) => r.realmName.toLowerCase(),
       status: (r) => (r.isBlacklisted ? 2 : 0) + (r.isFavorite ? 1 : 0),
       reviews: (r) => r.reviewCount || null,
+      // meh is deliberately neutral — it neither lifts nor sinks the verdict
       verdict: (r) => (r.reviewCount ? r.positive - r.negative : null),
-      activity: (r) => Math.max(r.lastReviewAt ?? 0, r.lastSearchedAt ?? 0) || null
+      activity: (r) => r.lastActivityAt
     },
     { key: 'activity', dir: 'desc' }
   )
 
   const counts = {
     all: rows.length,
-    favorites: rows.filter((r) => r.isFavorite).length,
+    starred: rows.filter((r) => r.isFavorite).length,
     reviewed: rows.filter((r) => r.reviewCount > 0).length,
     blacklisted: rows.filter((r) => r.isBlacklisted).length
   }
 
   return (
-    <div className="space-y-4 p-5">
+    <div className="space-y-4 py-5">
       <Card
-        title="Players"
+        title="Watchlist"
         className="rise"
-        help="Everyone this Deplete instance has interacted with — searches, favorites, blacklist entries and reviews, merged. Data lives only here, never uploaded."
+        help="The players you keep an eye on — reviews, stars and blacklist entries. Searching alone doesn't add anyone. Data lives only here, never uploaded."
         aside={
           <ChipGroup<Filter>
             options={[
-              { key: 'all', label: `All · ${counts.all}`, value: 'all' },
-              { key: 'favorites', label: `Favorites · ${counts.favorites}`, value: 'favorites' },
-              { key: 'reviewed', label: `Reviewed · ${counts.reviewed}`, value: 'reviewed' },
+              { key: 'all', label: `Everyone · ${counts.all}`, value: 'all' },
+              {
+                key: 'starred',
+                label: `Starred · ${counts.starred}`,
+                value: 'starred',
+                title: 'Your favorites — players you want to run with again'
+              },
+              {
+                key: 'reviewed',
+                label: `Reviewed · ${counts.reviewed}`,
+                value: 'reviewed',
+                title: 'Everyone with at least one written review'
+              },
               {
                 key: 'blacklisted',
                 label: `Blacklisted · ${counts.blacklisted}`,
@@ -174,9 +191,11 @@ export function PlayersView({
                 ? 'Nobody is blacklisted'
                 : filter === 'reviewed'
                   ? 'No reviews posted yet'
-                  : 'No players yet'
+                  : filter === 'starred'
+                    ? 'No starred players yet'
+                    : 'Your Watchlist is empty'
             }
-            hint="Players appear here as you search, favorite, review or blacklist them."
+            hint="Star, review or blacklist a player and they land on the list."
           />
         ) : (
           <div className="overflow-x-auto">
@@ -247,12 +266,18 @@ export function PlayersView({
                       )}
                     </td>
                     <td className="py-2 pr-3">
-                      {r.reviewCount > 0 && (r.positive > 0 || r.negative > 0) ? (
+                      {r.reviewCount > 0 && (r.positive > 0 || r.meh > 0 || r.negative > 0) ? (
                         <span className="flex items-center gap-2 font-mono text-[12px]">
                           {r.positive > 0 && (
                             <span className="flex items-center gap-1 text-emerald-400">
                               <ThumbsUp className="h-3 w-3" />
                               {r.positive}
+                            </span>
+                          )}
+                          {r.meh > 0 && (
+                            <span className="flex items-center gap-1 text-yellow-400">
+                              <Meh className="h-3 w-3" />
+                              {r.meh}
                             </span>
                           )}
                           {r.negative > 0 && (
@@ -266,9 +291,7 @@ export function PlayersView({
                         <span className="text-zinc-600">—</span>
                       )}
                     </td>
-                    <td className="py-2 text-zinc-500">
-                      {fmtRelative(Math.max(r.lastReviewAt ?? 0, r.lastSearchedAt ?? 0) || null)}
-                    </td>
+                    <td className="py-2 text-zinc-500">{fmtRelative(r.lastActivityAt)}</td>
                   </tr>
                 ))}
               </tbody>

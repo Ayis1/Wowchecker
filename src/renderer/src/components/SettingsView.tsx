@@ -26,7 +26,7 @@ export function SettingsView(): React.JSX.Element {
   const dirty = draft && weights && JSON.stringify(draft) !== JSON.stringify(weights)
 
   return (
-    <div className="space-y-4 p-5">
+    <div className="space-y-4 py-5">
       <Card
         title="Ranking Weights"
         className="rise rise-1"

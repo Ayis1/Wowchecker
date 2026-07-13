@@ -24,13 +24,16 @@ export function CharacterTypeahead({
   onSelect,
   placeholder = 'Search character…',
   inputClassName = 'h-9',
-  autoFocus = false
+  autoFocus = false,
+  bare = false
 }: {
   onSelect: (key: CharacterKey) => void
   placeholder?: string
   inputClassName?: string
   /** focus the input on mount (the Ctrl+F search modal) */
   autoFocus?: boolean
+  /** borderless input for embedding inside a composite field (SearchBox) */
+  bare?: boolean
 }): React.JSX.Element {
   const { region } = useRegion()
   const { isListed } = useBlacklist()
@@ -108,7 +111,11 @@ export function CharacterTypeahead({
         placeholder={placeholder}
         spellCheck={false}
         autoFocus={autoFocus}
-        className={`${inputClassName} w-full rounded-md border border-line-strong bg-ink-800 px-2.5 text-[13px] text-zinc-100 placeholder:text-zinc-600 outline-none focus:border-gold-400/60`}
+        className={
+          bare
+            ? `${inputClassName} w-full bg-transparent px-2.5 text-[13px] text-zinc-100 placeholder:text-zinc-600 outline-none`
+            : `${inputClassName} w-full rounded-md border border-line-strong bg-ink-800 px-2.5 text-[13px] text-zinc-100 placeholder:text-zinc-600 outline-none focus:border-gold-400/60`
+        }
       />
       {open && term.trim().length >= 2 && (
         <ul className="pop absolute z-30 mt-1 max-h-72 w-full min-w-56 overflow-y-auto rounded-md border border-line-strong bg-ink-750 py-1 shadow-xl shadow-black/50">

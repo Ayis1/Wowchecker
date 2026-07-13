@@ -3,7 +3,7 @@ import { Ban, RotateCw, Star } from 'lucide-react'
 import type { CharacterKey, CharacterSummary, RankingResult, RioProfile } from '@shared/types'
 import type { PlayerTag } from '@shared/analysis/tags'
 import { CLASS_COLORS, scoreColor } from '@shared/wow'
-import { fmtRelative, capitalize } from '../format'
+import { fmtRelative } from '../format'
 import { avatarSrc } from '../api'
 import { playerId, useBlacklist, useFavorites, useRefreshCharacter } from '../hooks/queries'
 import { QuickComment } from './QuickComment'
@@ -99,7 +99,7 @@ function RollingNumber(): React.JSX.Element {
     return () => clearInterval(t)
   }, [])
   return (
-    <span className="font-display text-[34px] font-bold leading-none text-zinc-700 tabular-nums opacity-80">
+    <span className="font-display text-[34px] font-bold leading-none text-zinc-700 tabular-nums opacity-80 max-md:text-[22px]">
       {n}
     </span>
   )
@@ -138,7 +138,7 @@ export function PlayerHeader({
 
   if (loading || !character) {
     return (
-      <div className="flex items-center gap-4 border-b border-line bg-ink-900 px-6 py-4">
+      <div className="flex items-center gap-4 rounded-t-lg border border-b-0 border-line bg-ink-900 px-6 py-4">
         <Skeleton className="h-16 w-16 rounded-lg" />
         <div className="space-y-2">
           <Skeleton className="h-6 w-56" />
@@ -166,45 +166,51 @@ export function PlayerHeader({
 
   return (
     <div
-      className={`rise relative z-10 flex items-center gap-4 border-b bg-ink-900 px-6 py-4 max-lg:flex-wrap ${
+      className={`rise relative z-10 flex items-center gap-4 rounded-t-lg border bg-ink-900 px-6 py-4 max-md:gap-2.5 max-md:px-3 ${
         listed ? 'border-red-500/40' : 'border-line'
       }`}
     >
       {/* class-tinted atmosphere (red when blacklisted) */}
       <div
-        className="pointer-events-none absolute inset-0 opacity-[0.13]"
+        className="pointer-events-none absolute inset-0 rounded-t-lg opacity-[0.13]"
         style={{
           background: `radial-gradient(60% 130% at 18% 0%, ${listed ? '#ef4444' : classColor}, transparent 60%)`
         }}
       />
-      <div className="relative flex items-center gap-4">
+      {/* min-w-0 + flex-1: this group shrinks (name truncates) so the scores
+          NEVER wrap off the name row, no matter how narrow the screen */}
+      <div className="relative flex min-w-0 flex-1 items-center gap-4 max-md:gap-2.5">
+        {/* the big avatar leaves on phones (a small one joins the meta row) —
+            the name row needs the full card width there */}
         {character.avatarUrl ? (
           <img
             src={avatarSrc(character.avatarUrl)}
             alt=""
-            className="h-16 w-16 rounded-lg border border-line-strong object-cover"
+            className="h-16 w-16 shrink-0 rounded-lg border border-line-strong object-cover max-md:hidden"
             style={{ boxShadow: `0 0 24px ${classColor}33` }}
           />
         ) : (
           <div
-            className="flex h-16 w-16 items-center justify-center rounded-lg border border-line-strong font-display text-2xl font-bold"
+            className="flex h-16 w-16 shrink-0 items-center justify-center rounded-lg border border-line-strong font-display text-2xl font-bold max-md:hidden"
             style={{ color: classColor }}
           >
             {character.name[0]}
           </div>
         )}
-        <div>
-          {/* name row: text group (name · copied · realm), then a divider and a
-              uniform action cluster — every icon 16px inside an equal 26px box,
-              so nothing floats at its own height anymore */}
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+        <div className="min-w-0 flex-1">
+          {/* name row: name · realm · action cluster, then the scores pinned
+              right — this row NEVER wraps, the name truncates instead, so the
+              recommendation and M+ score share the name's line at any width */}
+          <div className="flex items-center gap-x-2 max-md:gap-x-1.5">
             {/* translate: with leading-none the cap glyphs sit ~2px above the
                 box center, so row-centered siblings read as "too low" — nudge
                 the name down so its VISUAL middle is the row's middle */}
+            {/* min-w floor: without it the shrink-0 siblings can squeeze the
+                name to zero width on phones — a few glyphs always survive */}
             <h1
               onClick={copyName}
               title="Click to copy the character name"
-              className="selectable translate-y-[2px] cursor-pointer font-display text-[26px] font-bold leading-none tracking-wide transition-opacity hover:opacity-85"
+              className="selectable min-w-14 translate-y-[2px] cursor-pointer truncate font-display text-[26px] font-bold leading-none tracking-wide transition-opacity hover:opacity-85 max-md:text-[20px]"
               style={{ color: classColor }}
             >
               {character.name}
@@ -214,12 +220,15 @@ export function PlayerHeader({
                 copied
               </span>
             )}
-            {/* region dropped — realm alone says it */}
-            <span className="selectable text-[13px] text-zinc-500">{character.realmName}</span>
-            <span className="h-4 w-px bg-line-strong" aria-hidden />
+            {/* region dropped — realm alone says it; on phones it moves to
+                the meta row so name + actions + scores share one line */}
+            <span className="selectable shrink-0 text-[13px] text-zinc-500 max-md:hidden">
+              {character.realmName}
+            </span>
+            <span className="h-4 w-px shrink-0 bg-line-strong max-md:hidden" aria-hidden />
             {/* -ml-[5px]: the first icon box has ~5px inner padding before its
                 glyph — pull the cluster back so divider→glyph equals text→divider */}
-            <div className="-ml-[5px] flex items-center">
+            <div className="-ml-[5px] flex shrink-0 items-center">
               <button
                 onClick={() =>
                   toggleFavorite({
@@ -231,7 +240,7 @@ export function PlayerHeader({
                   })
                 }
                 title={isFav ? 'Remove from favorites' : 'Add to favorites'}
-                className={`flex h-[26px] w-[26px] items-center justify-center rounded-md leading-none transition-colors hover:bg-white/[0.05] ${
+                className={`flex h-[26px] w-[26px] items-center justify-center rounded-md leading-none transition-colors max-md:h-6 max-md:w-6 hover:bg-white/[0.05] ${
                   isFav ? 'text-gold-400' : 'text-zinc-600 hover:text-zinc-300'
                 }`}
               >
@@ -253,7 +262,7 @@ export function PlayerHeader({
                     })
                   }}
                   title={`${listed ? 'Remove from blacklist' : 'Blacklist this player'} · shift+click to review & blacklist`}
-                  className={`flex h-[26px] w-[26px] items-center justify-center rounded-md leading-none transition-colors hover:bg-white/[0.05] ${
+                  className={`flex h-[26px] w-[26px] items-center justify-center rounded-md leading-none transition-colors max-md:h-6 max-md:w-6 hover:bg-white/[0.05] ${
                     listed ? 'text-red-400' : 'text-zinc-600 hover:text-red-400/70'
                   }`}
                 >
@@ -282,7 +291,7 @@ export function PlayerHeader({
                 onClick={refresh}
                 disabled={refreshing}
                 title="Refresh character data — refetches every source, bypassing the cache"
-                className={`flex h-[26px] w-[26px] items-center justify-center rounded-md leading-none transition-colors hover:bg-white/[0.05] ${
+                className={`flex h-[26px] w-[26px] items-center justify-center rounded-md leading-none transition-colors max-md:h-6 max-md:w-6 hover:bg-white/[0.05] ${
                   refreshing ? 'cursor-default text-gold-400' : 'text-zinc-600 hover:text-gold-300'
                 }`}
               >
@@ -290,14 +299,83 @@ export function PlayerHeader({
               </button>
             </div>
             {listed && (
-              <span className="rounded border border-red-500/40 bg-red-500/10 px-1.5 py-px font-display text-[9.5px] font-bold tracking-[0.14em] text-red-400 uppercase">
+              <span className="rounded border border-red-500/40 bg-red-500/10 px-1.5 py-px font-display text-[9.5px] font-bold tracking-[0.14em] text-red-400 uppercase max-md:hidden">
                 Blacklisted
               </span>
             )}
+            {/* scores pinned to the row's right edge — shrink-0 keeps them on
+                THIS line at every width (the name truncates instead) */}
+            <div className="ml-auto flex shrink-0 items-center gap-6 pl-2 max-xl:gap-5 max-md:gap-2.5 max-md:pl-1">
+              {tagsSettling ? (
+                /* sources still streaming in — shuffle digits so it reads as "computing" */
+                <div className="text-right" title="Crunching runs, logs and parses…">
+                  <div className="font-display text-[10px] font-semibold tracking-[0.2em] text-zinc-500 uppercase max-md:text-[8.5px] max-md:tracking-[0.12em]">
+                    <span className="max-md:hidden">Recommendation</span>
+                    <span className="md:hidden">Rec</span>
+                  </div>
+                  <div className="flex items-baseline justify-end gap-1">
+                    <RollingNumber />
+                    <span className="font-mono text-[11px] text-zinc-700 max-md:hidden">/100</span>
+                  </div>
+                </div>
+              ) : recommendation && recommendation.dataCoverage > 0 && (
+                <div className="text-right" title="Weighted recommendation — see the Statistics tab for the full breakdown">
+                  <div className="font-display text-[10px] font-semibold tracking-[0.2em] text-zinc-500 uppercase max-md:text-[8.5px] max-md:tracking-[0.12em]">
+                    <span className="max-md:hidden">Recommendation</span>
+                    <span className="md:hidden">Rec</span>
+                  </div>
+                  <div className="flex items-baseline justify-end gap-1">
+                    <span
+                      className="font-display text-[30px] font-bold leading-none max-md:text-[20px]"
+                      style={{
+                        color:
+                          recommendation.score >= 75
+                            ? '#34d399'
+                            : recommendation.score >= 50
+                              ? '#e8b64a'
+                              : recommendation.score >= 25
+                                ? '#fb923c'
+                                : '#f87171'
+                      }}
+                    >
+                      {recommendation.score}
+                    </span>
+                    <span className="font-mono text-[11px] text-zinc-600 max-md:hidden">/100</span>
+                  </div>
+                </div>
+              )}
+              <div className="text-right">
+                <div className="font-display text-[10px] font-semibold tracking-[0.2em] text-zinc-500 uppercase max-md:text-[8.5px] max-md:tracking-[0.12em]">
+                  <span className="max-md:hidden">M+ Score</span>
+                  <span className="md:hidden">M+</span>
+                </div>
+                {score != null ? (
+                  <div
+                    className="font-display text-[30px] font-bold leading-none max-md:text-[20px]"
+                    style={{ color: scoreColor(score), textShadow: `0 0 28px ${scoreColor(score)}55` }}
+                  >
+                    {Math.round(score)}
+                  </div>
+                ) : (
+                  <div className="font-display text-[24px] font-bold text-zinc-600 max-md:text-[20px]">
+                    —
+                  </div>
+                )}
+              </div>
+            </div>
           </div>
           {/* meta row: identity facts, then a divider and the external links as
               their own trailing group (they used to dangle after "last seen") */}
           <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[12.5px] text-zinc-400">
+            {/* phone-only: small avatar + realm live here (off the name row) */}
+            {character.avatarUrl && (
+              <img
+                src={avatarSrc(character.avatarUrl)}
+                alt=""
+                className="h-9 w-9 rounded-md border border-line-strong object-cover md:hidden"
+              />
+            )}
+            <span className="selectable text-zinc-500 md:hidden">{character.realmName}</span>
             <span style={{ color: classColor }} className="font-medium">
               {character.activeSpec} {character.className}
             </span>
@@ -344,71 +422,6 @@ export function PlayerHeader({
                 ))}
               </div>
             )
-          )}
-        </div>
-      </div>
-
-      <div className="relative ml-auto flex items-center gap-7">
-        {tagsSettling ? (
-          /* sources still streaming in — shuffle digits so it reads as "computing" */
-          <div className="text-right" title="Crunching runs, logs and parses…">
-            <div className="font-display text-[10px] font-semibold tracking-[0.2em] text-zinc-500 uppercase">
-              Recommendation
-            </div>
-            <div className="flex items-baseline justify-end gap-1">
-              <RollingNumber />
-              <span className="font-mono text-[11px] text-zinc-700">/100</span>
-            </div>
-            <div className="mt-0.5 animate-pulse text-[10px] tracking-wide text-zinc-600 uppercase">
-              computing…
-            </div>
-          </div>
-        ) : recommendation && recommendation.dataCoverage > 0 && (
-          <div className="text-right" title="Weighted recommendation — see the Statistics tab for the full breakdown">
-            <div className="font-display text-[10px] font-semibold tracking-[0.2em] text-zinc-500 uppercase">
-              Recommendation
-            </div>
-            <div className="flex items-baseline justify-end gap-1">
-              <span
-                className="font-display text-[34px] font-bold leading-none"
-                style={{
-                  color:
-                    recommendation.score >= 75
-                      ? '#34d399'
-                      : recommendation.score >= 50
-                        ? '#e8b64a'
-                        : recommendation.score >= 25
-                          ? '#fb923c'
-                          : '#f87171'
-                }}
-              >
-                {recommendation.score}
-              </span>
-              <span className="font-mono text-[11px] text-zinc-600">/100</span>
-            </div>
-            <div className="mt-0.5 text-[10px] tracking-wide text-zinc-600 uppercase">
-              {Math.round(recommendation.dataCoverage * 100)}% data coverage
-            </div>
-          </div>
-        )}
-        <div className="text-right">
-          <div className="font-display text-[10px] font-semibold tracking-[0.2em] text-zinc-500 uppercase">
-            M+ Score
-          </div>
-          {score != null ? (
-            <div
-              className="font-display text-[34px] font-bold leading-none"
-              style={{ color: scoreColor(score), textShadow: `0 0 28px ${scoreColor(score)}55` }}
-            >
-              {Math.round(score)}
-            </div>
-          ) : (
-            <div className="font-display text-[28px] font-bold text-zinc-600">—</div>
-          )}
-          {rio?.scoresBySeason[0] && (
-            <div className="mt-0.5 text-[10px] tracking-wide text-zinc-600 uppercase">
-              {capitalize(rio.scoresBySeason[0].season.replace(/-/g, ' '))}
-            </div>
           )}
         </div>
       </div>

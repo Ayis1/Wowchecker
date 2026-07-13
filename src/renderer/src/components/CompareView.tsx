@@ -891,7 +891,7 @@ export function CompareView({
   }
 
   return (
-    <div className="space-y-4 p-5">
+    <div className="space-y-4 py-5">
       {/* z-20: the rise animation makes this card a stacking context, and the
           card row below would otherwise paint OVER the typeahead dropdown
           (suggestions invisible + clicks hitting the cards instead) */}
