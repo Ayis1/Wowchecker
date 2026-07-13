@@ -13,6 +13,21 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.0.14',
+    date: '2026-07-13',
+    changes: [
+      'Wowchecker is now Deplete (deplete.info) — new name, new gold "D" logo, same mission: don\'t get depleted. The old Render URL redirects to deplete.info.',
+      'New start page: big search, quick shortcuts, what\'s new, and a live "recently searched" panel with each player\'s M+ rating. Click the logo anywhere to get back to it.',
+      'Comments grew into reviews: give a thumbs-up ("would invite") or thumbs-down ("avoid") verdict with each one. Shift+click a blacklist button now posts the review AND blacklists in one go.',
+      'New Players view: everyone you\'ve interacted with in one table — filter by blacklisted, reviewed or favorites, sort any column, jump straight to profiles or reviews.',
+      'Compare cards now glide into place when scores settle or the order changes, premade parties get their own "Group 1 / Group 2" sections in role view, and loading placeholders finally look like the cards they become.',
+      'New Downloads page (button above the changelog): the CurseForge addon and the desktop client — both marked coming soon until they\'re published.',
+      'Discord link and a Sign in preview in the sidebar; accounts are coming later.',
+      'Phones: a proper top bar with the logo instead of a floating button on black, and the site scales correctly on mobile screens.',
+      'Web: pages load faster (charts load on demand, fonts and assets cache properly, avatars are served through a cache) and search engines finally get a real title and description.'
+    ]
+  },
+  {
     version: '0.0.13',
     date: '2026-07-13',
     changes: [

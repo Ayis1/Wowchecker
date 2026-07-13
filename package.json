@@ -1,7 +1,7 @@
 {
-  "name": "wowchecker",
-  "version": "0.0.13",
-  "description": "OP.GG-style Mythic+ player analyzer for World of Warcraft",
+  "name": "deplete",
+  "version": "0.0.14",
+  "description": "deplete.info — WoW Mythic+ scouting: records, parses and honest recommendations",
   "main": "./out/main/index.js",
   "author": "Johannes Pedersen",
   "private": true,

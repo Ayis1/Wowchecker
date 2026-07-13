@@ -136,15 +136,21 @@ export function SortTh<K extends string>({
 
 // ---------- skeletons that mirror the loaded layout ----------
 
+// varied widths so placeholder lines resemble real labels/values instead of
+// uniform bars (uniform bars read as "broken", varied ones read as "loading")
+const SKEL_LABEL_W = ['w-20', 'w-16', 'w-24', 'w-14', 'w-20', 'w-16']
+const SKEL_VALUE_W = ['w-14', 'w-10', 'w-16', 'w-12', 'w-9', 'w-14']
+const SKEL_ROW_W = ['w-full', 'w-[92%]', 'w-[97%]', 'w-[85%]', 'w-[95%]', 'w-[89%]']
+
 /** Skeleton for a row of Stat tiles — same grid the loaded stats use. */
 export function StatRowSkeleton({ count }: { count: number }): React.JSX.Element {
   return (
     <div className="stat-skel" style={{ ['--cols' as string]: count } as React.CSSProperties}>
       {Array.from({ length: count }).map((_, i) => (
         <div key={i} className="rounded-lg border border-line bg-ink-800 px-4 py-3">
-          <Skeleton className="h-2.5 w-20" />
-          <Skeleton className="mt-2 h-6 w-14" />
-          <Skeleton className="mt-1.5 h-2.5 w-24" />
+          <Skeleton className={`h-2.5 ${SKEL_LABEL_W[i % SKEL_LABEL_W.length]}`} />
+          <Skeleton className={`mt-2 h-6 ${SKEL_VALUE_W[i % SKEL_VALUE_W.length]}`} />
+          <Skeleton className={`mt-1.5 h-2.5 ${SKEL_LABEL_W[(i + 2) % SKEL_LABEL_W.length]}`} />
         </div>
       ))}
     </div>
@@ -167,7 +173,7 @@ export function TableCardSkeleton({
       <div className="space-y-2.5 p-4">
         <Skeleton className="h-2.5 w-full opacity-60" />
         {Array.from({ length: rows }).map((_, i) => (
-          <Skeleton key={i} className="h-4 w-full" />
+          <Skeleton key={i} className={`h-4 ${SKEL_ROW_W[i % SKEL_ROW_W.length]}`} />
         ))}
       </div>
     </section>
@@ -194,10 +200,12 @@ export function Card({
     >
       {title !== undefined && (
         <header className="flex items-center justify-between border-b border-line px-4 py-2.5">
-          <h3 className="flex items-center gap-1.5 font-display text-[11px] font-semibold tracking-[0.14em] text-zinc-400 uppercase">
+          {/* h2: card titles sit directly under the view's h1 — sequential
+              heading order is an accessibility/SEO audit requirement */}
+          <h2 className="flex items-center gap-1.5 font-display text-[11px] font-semibold tracking-[0.14em] text-zinc-400 uppercase">
             {title}
             {help && <HelpTip text={help} />}
-          </h3>
+          </h2>
           {aside}
         </header>
       )}

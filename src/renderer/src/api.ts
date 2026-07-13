@@ -32,6 +32,14 @@ export class ApiFailure extends Error {
 export const isWeb = !window.api
 
 /**
+ * Avatar URLs route through the server's caching proxy on the web build
+ * (Blizzard's render CDN sends no useful cache headers); Electron loads the
+ * CDN directly — there's no server to proxy through.
+ */
+export const avatarSrc = (url: string): string =>
+  isWeb ? `/avatar?u=${encodeURIComponent(url)}` : url
+
+/**
  * Transport adapter: inside Electron the preload bridge exposes window.api; in
  * a plain browser (web deployment) the same channels are served by
  * POST /api/invoke. Renderer code above this line is identical in both.
@@ -102,10 +110,11 @@ export const api = {
     call<boolean>('app:blacklist:toggle', entry),
   getComments: (playerId: string) =>
     call<import('@shared/types').PlayerComment[]>('app:comments:get', playerId),
-  addComment: (playerId: string, text: string) =>
-    call<import('@shared/types').PlayerComment | null>('app:comments:add', playerId, text),
+  addComment: (playerId: string, text: string, rating: import('@shared/types').ReviewRating = null) =>
+    call<import('@shared/types').PlayerComment | null>('app:comments:add', playerId, text, rating),
   deleteComment: (commentId: string) => call<void>('app:comments:delete', commentId),
   getCommentedPlayerIds: () => call<string[]>('app:comments:playerIds'),
+  getReviewSummaries: () => call<import('@shared/types').ReviewSummary[]>('app:reviews:summaries'),
   getWeights: () => call<RankingWeights>('app:weights:get'),
   setWeights: (w: RankingWeights) => call<void>('app:weights:set', w),
   getRegion: () => call<Region>('app:region:get'),

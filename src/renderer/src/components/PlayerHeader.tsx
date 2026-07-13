@@ -4,6 +4,7 @@ import type { CharacterKey, CharacterSummary, RankingResult, RioProfile } from '
 import type { PlayerTag } from '@shared/analysis/tags'
 import { CLASS_COLORS, scoreColor } from '@shared/wow'
 import { fmtRelative, capitalize } from '../format'
+import { avatarSrc } from '../api'
 import { playerId, useBlacklist, useFavorites, useRefreshCharacter } from '../hooks/queries'
 import { QuickComment } from './QuickComment'
 import { HoverTip, Skeleton } from './ui'
@@ -179,7 +180,7 @@ export function PlayerHeader({
       <div className="relative flex items-center gap-4">
         {character.avatarUrl ? (
           <img
-            src={character.avatarUrl}
+            src={avatarSrc(character.avatarUrl)}
             alt=""
             className="h-16 w-16 rounded-lg border border-line-strong object-cover"
             style={{ boxShadow: `0 0 24px ${classColor}33` }}
@@ -251,7 +252,7 @@ export function PlayerHeader({
                       addedAt: Date.now()
                     })
                   }}
-                  title={`${listed ? 'Remove from blacklist' : 'Blacklist this player'} · shift+click to comment`}
+                  title={`${listed ? 'Remove from blacklist' : 'Blacklist this player'} · shift+click to review & blacklist`}
                   className={`flex h-[26px] w-[26px] items-center justify-center rounded-md leading-none transition-colors hover:bg-white/[0.05] ${
                     listed ? 'text-red-400' : 'text-zinc-600 hover:text-red-400/70'
                   }`}
@@ -263,6 +264,17 @@ export function PlayerHeader({
                     playerId={playerId(charKey)}
                     playerName={character.name}
                     onClose={() => setQuickComment(false)}
+                    onPosted={() => {
+                      // shift+click = review AND blacklist in one action
+                      if (!listed)
+                        toggleBlacklisted({
+                          ...charKey,
+                          displayName: character.name,
+                          realmName: character.realmName,
+                          className: character.className,
+                          addedAt: Date.now()
+                        })
+                    }}
                   />
                 )}
               </span>

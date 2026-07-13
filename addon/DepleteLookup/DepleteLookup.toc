@@ -1,0 +1,9 @@
+## Interface: 110200
+## Title: Deplete Lookup
+## Notes: Right-click players in the Group Finder (or unit frames) and copy their deplete.info scouting URL.
+## Author: deplete.info
+## Version: 0.0.14
+## SavedVariables: DepleteLookupDB
+## IconTexture: Interface\AddOns\DepleteLookup\icon
+
+DepleteLookup.lua

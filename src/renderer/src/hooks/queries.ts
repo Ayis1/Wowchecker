@@ -7,6 +7,7 @@ import type {
   RankingWeights,
   RecentSearch,
   Region,
+  ReviewRating,
   WclMetric
 } from '@shared/types'
 import { ABANDONED_RUNS_ENABLED } from '@shared/flags'
@@ -247,7 +248,7 @@ export function useBlacklist() {
   }
 }
 
-/** Comment-style notes: post/delete individually, newest first. */
+/** Player reviews: post/delete individually, newest first. */
 export function useComments(id: string | null) {
   const qc = useQueryClient()
   const query = useQuery({
@@ -258,9 +259,11 @@ export function useComments(id: string | null) {
   const invalidate = (): void => {
     qc.invalidateQueries({ queryKey: ['comments', id] })
     qc.invalidateQueries({ queryKey: ['commentedIds'] })
+    qc.invalidateQueries({ queryKey: ['reviewSummaries'] })
   }
   const add = useMutation({
-    mutationFn: (text: string) => api.addComment(id!, text),
+    mutationFn: ({ text, rating }: { text: string; rating: ReviewRating }) =>
+      api.addComment(id!, text, rating),
     onSuccess: invalidate
   })
   const remove = useMutation({
@@ -276,11 +279,17 @@ export function useComments(id: string | null) {
   }
 }
 
-/** Which players have comments — drives the 💬 indicators. */
+/** Which players have reviews — drives the indicators. */
 export function useCommentedIds() {
   const query = useQuery({ queryKey: ['commentedIds'], queryFn: api.getCommentedPlayerIds })
   const ids = new Set(query.data ?? [])
   return { hasComments: (k: CharacterKey) => ids.has(playerId(k)) }
+}
+
+/** Per-player review aggregates for the Players overview. */
+export function useReviewSummaries() {
+  const query = useQuery({ queryKey: ['reviewSummaries'], queryFn: api.getReviewSummaries })
+  return { summaries: query.data ?? [], loading: query.isLoading }
 }
 
 export function useWeights() {

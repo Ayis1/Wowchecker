@@ -79,17 +79,17 @@ export function SearchModal({
           <div className="mt-3 max-h-[46vh] overflow-y-auto border-t border-line pt-2.5">
             {favorites.length > 0 && (
               <>
-                <h4 className="px-3 pb-1 font-display text-[9.5px] font-semibold tracking-[0.2em] text-zinc-600 uppercase">
+                <h3 className="px-3 pb-1 font-display text-[9.5px] font-semibold tracking-[0.2em] text-zinc-600 uppercase">
                   Favorites
-                </h4>
+                </h3>
                 <ul className="space-y-px">{favorites.map((f) => row(f, true))}</ul>
               </>
             )}
             {recentsShown.length > 0 && (
               <>
-                <h4 className={`px-3 pb-1 font-display text-[9.5px] font-semibold tracking-[0.2em] text-zinc-600 uppercase ${favorites.length ? 'mt-2.5' : ''}`}>
+                <h3 className={`px-3 pb-1 font-display text-[9.5px] font-semibold tracking-[0.2em] text-zinc-600 uppercase ${favorites.length ? 'mt-2.5' : ''}`}>
                   Recent
-                </h4>
+                </h3>
                 <ul className="space-y-px">{recentsShown.map((r) => row(r, false))}</ul>
               </>
             )}

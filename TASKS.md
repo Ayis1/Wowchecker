@@ -6,66 +6,109 @@ items to **Done** with a date, and note anything learned in CLAUDE.md's session 
 
 ## Backlog
 
-* [ ] Rebrand the application from **wowchecker** to **deplete.info** everywhere (filenames, headers, titles, branding, favicon, metadata, assets, etc.).
-* [ ] Replace all remaining references to the temporary/render domain with **deplete.info**.
-* [ ] Update the addon to use **deplete.info** instead of the temporary Render domain.
-* [ ] Convert `logo.png` to SVG (if appropriate) and use it for the header icon and favicon.
-* [ ] Rename the "Mythic+ Scouting" heading to something that better matches the site's branding and purpose.
-* [ ] Redirect requests to the root domain to **deplete.info** while preserving all URL parameters.
-* [ ] Add a prominent **Downloads** button above the changelog.
-* [ ] Create a dedicated **Downloads** view/page.
-* [ ] Add download buttons for the CurseForge addon and standalone client on the Downloads page.
-* [ ] Make the download buttons disabled/greyed out with a "Coming Soon" indicator/icon until downloads are available.
-* [ ] Smooth the animations when compare cards resolve and change order based on recommendations.
-* [ ] Improve skeleton/loading placeholders so line lengths better resemble the final content.
-* [ ] Add a **Blacklist Overview** view showing everyone currently blacklisted.
-* [ ] Add an option in the overview to display everyone with comments/reviews.
-* [ ] Create a unified overview of all players interacted with through the system.
-* [ ] Rework the comments system into a more review-oriented experience.
-* [ ] Surface reviews/comments from more locations throughout the UI (e.g. Recent).
-* [ ] In Compare, separate players by **Tank**, **Healer**, **DPS**, **Group 1**, **Group 2**, etc. when sorting by role.
-* [ ] Make **Shift + Left Click** on the blacklist icon submit the comment and blacklist the player in one action.
-* [ ] Add a healthcheck endpoint suitable for Render monitoring.
-
-### SEO & Performance
-
-* [ ] Fix the invalid `robots.txt`.
-* [ ] Add a meta description to the site.
-* [ ] Fix the CSP configuration so external fonts load correctly (or self-host the font).
-* [ ] Ensure heading levels follow proper sequential order.
-* [ ] Improve text/background color contrast for accessibility.
-* [ ] Reduce unused CSS.
-* [ ] Minify CSS.
-* [ ] Reduce unused JavaScript.
-* [ ] Minify JavaScript.
-* [ ] Reduce main-thread work.
-* [ ] Optimize the mobile viewport experience.
-* [ ] Reduce critical request chains.
-* [ ] Improve caching strategy for fonts.
-* [ ] Improve caching strategy for avatar assets.
-
-### Mobile/UI
-
-* [ ] Redesign the mobile burger menu so it fits the site's visual style.
-* [ ] Remove the plain black header bar appearance on mobile.
-* [ ] Redesign the front page when nothing is selected.
-* [ ] Make clicking the logo or any header navigation return to the redesigned home view.
-* [ ] Make the header/logo visually communicate that it returns to the home view.
-* [ ] Use `mockup.jpg` as inspiration for the new landing page while adapting it to Deplete.
-* [ ] Populate the right-hand panel with recently searched users from the system cache.
-* [ ] Display Mythic+ rating instead of the mockup's original rating metric.
-
-### New Features
-
-* [ ] Add a rudimentary login UI (non-functional placeholder for now).
-* [ ] Add a clickable Discord icon next to or alongside the changelog that links to `discord.gg` for now.
-* [ ] Evaluate whether a proper website footer should be added.
-* [ ] If adding a footer, design it using `footer.jpg` as inspiration while matching the site's branding.
-
-
 ## In progress
 
 ## Done
+
+- [x] 2026-07-13 — **Rebrand → deplete.info** everywhere: app name "Deplete"
+      (package.json, window title, tab titles, welcome/hero, README, DEPLOY),
+      sidebar tagline now "Don't get depleted" (replaces "Mythic+ scouting"),
+      new D-mark SVG traced from LOGOPNG.png (favicon.svg + shared
+      components/Logo.tsx used in sidebar/header/footer/downloads). Data
+      SURVIVES the rename: Electron migrates %APPDATA%/wowchecker/wowchecker.db
+      → %APPDATA%/deplete/deplete.db, the server renames wowchecker.db →
+      deplete.db in DATA_DIR (verified live: favorites/recents intact).
+      render.yaml keeps service/disk names "wowchecker" ON PURPOSE — renaming
+      a Blueprint service provisions a NEW service with an EMPTY disk.
+- [x] 2026-07-13 — Render-domain refs replaced with deplete.info (DEPLOY.md
+      rewritten with the custom-domain steps) + `CANONICAL_HOST=deplete.info`
+      in render.yaml: the server 301-redirects any other host to it with path
+      AND query string preserved (verified: /eu/ravencrest/iari?tab=trends&x=1
+      → https://deplete.info/… byte-for-byte; localhost exempt).
+- [x] 2026-07-13 — Addon: ../WowcheckerLookup did NOT exist on this machine, so
+      the addon was RECREATED in-repo at addon/DepleteLookup (.toc + .lua, gives
+      the future CurseForge zip a home): Menu.ModifyMenu on unit frames +
+      LFG applicant/search-entry menus → "Copy Deplete URL" popup,
+      /deplete Name-Realm + /deplete url <base> (default https://deplete.info),
+      WCL slug convention incl. the pozzo override, CN→us. Untested in-game.
+- [x] 2026-07-13 — Downloads: prominent gold button above the changelog in the
+      sidebar footer + dedicated view (mode 'downloads') with CurseForge-addon
+      and Windows-client cards — buttons disabled with a "Coming soon" badge
+      (never fake a link). Live-verified.
+- [x] 2026-07-13 — Compare reorder animations: FLIP pass (useFlip) on the card
+      grid — score-settles/toggle/removals glide 450ms expo-out instead of
+      teleporting. KEY FIX en route: React reorders MOVE the DOM node, which
+      restarts CSS animations — the cards' `rise` entrance replayed (opacity
+      0→1 flash) on every reorder and screenshots caught cards invisible.
+      FlipCard wrapper now owns `rise` and sheds the class after animationend,
+      so moves only glide (verified: mid-glide opacity 1 on all cards, both
+      toggle directions).
+- [x] 2026-07-13 — Skeleton fidelity: compare-card stat rows, sidebar lists,
+      home recents, StatRowSkeleton and TableCardSkeleton all use varied
+      label/value widths that mirror the loaded content instead of uniform bars.
+- [x] 2026-07-13 — Players overview (sidebar "Players" nav): everyone the
+      instance interacted with (recents + favorites + blacklist + reviews
+      merged), sortable columns (player/realm/status/reviews/verdict/last
+      activity), filter chips All · Favorites · Reviewed · Blacklisted (the
+      last one IS the blacklist overview), rows open the profile, review count
+      jumps to the Reviews tab. Players known only from reviews get display
+      fields derived from their id.
+- [x] 2026-07-13 — Comments → Reviews: rating column on comments ('positive' |
+      'negative' | null legacy, ALTER TABLE guarded by PRAGMA table_info),
+      thumbs up/down verdict picker in the composer, verdict chips + per-player
+      aggregate in the tab header, tab renamed Reviews. New app:reviews:summaries
+      channel powers the overview. Review indicators now also show on sidebar
+      Recent rows and the home panel. +1 store test (65 total).
+- [x] 2026-07-13 — Shift+click any blacklist button = review + blacklist in ONE
+      action: QuickComment gained the verdict picker (defaults "avoid") and an
+      onPosted callback through which the caller blacklists (only when a
+      non-empty review is actually posted). Live-verified via CDP: fazo landed
+      in the blacklist AND got the negative review (then test data removed).
+- [x] 2026-07-13 — In Compare's role view, premades are now their own sections:
+      Tanks / Healers / DPS hold solo players only, then one violet "Group N"
+      section per stack (ordered by avg score; members role-first then score).
+      Live-verified with a stacked LFG paste.
+- [x] 2026-07-13 — /healthz endpoint ({status, version}, no upstream calls) +
+      healthCheckPath in render.yaml.
+- [x] 2026-07-13 — SEO/Perf pass: real robots.txt (was: SPA fallback served
+      HTML); meta description + viewport meta (mobile was rendering the
+      desktop layout); font-src 'self' in CSP (fonts are self-hosted, nothing
+      external to allow); heading levels sequential (Card titles h3→h2, sidebar
+      h4→h2, modals h2, one h1 per view); contrast bumps on the darkest
+      informational grays (zinc-600/700 → zinc-500 where it's real text);
+      code-splitting via React.lazy — recharts (Trends) + Import + Settings are
+      now separate chunks (~900 KB out of the critical path); Lexend imports
+      trimmed to latin+latin-ext subsets (vietnamese @font-faces dropped); CSS +
+      JS were already minified by the vite build (verified output). Cache
+      headers: hashed /assets/ → 1y immutable (fonts included), favicon/robots
+      → 1 day, HTML → no-cache. Avatars: new /avatar?u= caching proxy
+      (allowlisted Blizzard render hosts, SQLite-cached 7d + immutable header;
+      web build routes avatarUrl through it, Electron loads the CDN directly).
+- [x] 2026-07-13 — Mobile/UI: proper mobile top bar (brand + styled hamburger,
+      ink-900 blur, border) replaces the floating button on bare black; the
+      brand in the top bar AND the sidebar logo return to the home view
+      (hover scale/color communicates clickability, pushState '/' on web,
+      popstate handled). Front page redesigned per mockup.jpg: "Don't get
+      depleted" hero, big search, quick shortcut chips, "What's new" cards from
+      the changelog, right-hand "Recently searched" panel fed from the shared
+      recents cache showing M+ RATING (recorded onto RecentSearch when rio
+      lands; old rows show "—"). Verified 390×844 + desktop, Electron + web.
+- [x] 2026-07-13 — Login placeholder: "Sign in" in the sidebar footer opens a
+      modal (email/password fields, disabled Sign in, "accounts coming soon"
+      note — nothing is sent anywhere).
+- [x] 2026-07-13 — Discord icon (inline SVG — lucide has no brand icons) next
+      to the changelog button, links to discord.gg placeholder; also in the
+      footer's Community column.
+- [x] 2026-07-13 — Footer evaluation: yes for the LANDING page only (working
+      views need the vertical space; the sidebar already carries attribution).
+      Built per footer.jpg: brand + tagline, Quick links / Data sources /
+      Community columns, divider, © + trademark line. Live-verified.
+
+- [x] 2026-07-13 — Attribution + trademark disclaimer in the sidebar footer
+      (below the version/changelog line, 8.5px muted): data credit to
+      Warcraft Logs / Raider.IO / Blizzard API + the standard "trademarks of
+      Blizzard Entertainment, Inc. … not affiliated with or endorsed by"
+      line. Live-verified.
 
 - [x] 2026-07-13 — Attribution + trademark disclaimer in the sidebar footer
       (below the version/changelog line, 8.5px muted): data credit to

@@ -3,6 +3,13 @@
 # DATA_DIR must live here, or a future sync can silently drop dashboard-only
 # settings and the SQLite DB goes back to the ephemeral filesystem (wiped on
 # every deploy/restart). Settings → "Reset database" is the manual wipe switch.
+#
+# NOTE on the deplete.info rebrand: the service/disk NAMES stay "wowchecker"
+# on purpose — renaming a Blueprint service provisions a NEW service with an
+# EMPTY disk (the DB would silently reset). Branding lives in the app; the
+# custom domain deplete.info is attached in the Render dashboard (Settings →
+# Custom Domains), and CANONICAL_HOST below redirects the old
+# wowchecker-*.onrender.com URL there.
 services:
   - type: web
     name: wowchecker
@@ -10,6 +17,7 @@ services:
     plan: starter # disks require a paid plan; free tier = ephemeral only
     buildCommand: npm ci --include=dev && npm run build
     startCommand: npm run web:serve
+    healthCheckPath: /healthz
     disk:
       name: wowchecker-data
       mountPath: /var/data
@@ -18,6 +26,8 @@ services:
       # Render injects PORT itself; the server reads it.
       - key: DATA_DIR
         value: /var/data # SQLite lives on the persistent disk (see disk above)
+      - key: CANONICAL_HOST
+        value: deplete.info # 301 any other host (old onrender.com URL) → here
       - key: HOST
         value: 0.0.0.0 # server defaults to 127.0.0.1 — must opt in on a host
       - key: NODE_VERSION

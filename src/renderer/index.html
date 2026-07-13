@@ -2,13 +2,22 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <title>Wowchecker</title>
+    <!-- responsive scaling on phones — without it mobile renders the desktop
+         layout zoomed out and every Lighthouse mobile audit tanks -->
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Deplete — WoW Mythic+ Scouting</title>
+    <meta
+      name="description"
+      content="Deplete (deplete.info) scouts World of Warcraft Mythic+ applicants in seconds: Raider.IO score, Warcraft Logs parses, deaths, interrupts and an explainable recommendation — so your key doesn't get depleted."
+    />
     <!-- absolute path: deep links (/eu/realm/name) would break a relative one;
          Electron ignores favicons so its file:// 404 is harmless -->
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <!-- fonts are self-hosted (@fontsource/lexend bundles into our own CSS/assets),
+         so font-src 'self' is all that's needed — no external font hosts -->
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://render.worldofwarcraft.com https://render-eu.worldofwarcraft.com https://render-us.worldofwarcraft.com https://cdn.raiderio.net https://assets.rpglogs.com https://www.raidbots.com https://assets-bwa.worldofwarcraft.blizzard.com"
+      content="default-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: https://render.worldofwarcraft.com https://render-eu.worldofwarcraft.com https://render-us.worldofwarcraft.com https://cdn.raiderio.net https://assets.rpglogs.com https://www.raidbots.com https://assets-bwa.worldofwarcraft.blizzard.com"
     />
   </head>
   <body class="bg-zinc-950 text-zinc-100">

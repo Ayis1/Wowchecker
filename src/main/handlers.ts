@@ -6,6 +6,7 @@ import type {
   RankingWeights,
   RecentSearch,
   Region,
+  ReviewRating,
   WclMetric
 } from '@shared/types'
 import { DEFAULT_WEIGHTS } from '@shared/types'
@@ -113,11 +114,12 @@ export const channelHandlers: Record<string, ChannelHandler> = {
   'app:cache:clear': h('app', () => getStore().clearCache()),
   'app:db:reset': h('app', () => getStore().resetAll()),
   'app:comments:get': h('app', (playerId: string) => getStore().getComments(playerId)),
-  'app:comments:add': h('app', (playerId: string, text: string) =>
-    getStore().addComment(playerId, text)
+  'app:comments:add': h('app', (playerId: string, text: string, rating?: ReviewRating) =>
+    getStore().addComment(playerId, text, rating ?? null)
   ),
   'app:comments:delete': h('app', (commentId: string) => getStore().deleteComment(commentId)),
   'app:comments:playerIds': h('app', () => getStore().commentedPlayerIds()),
+  'app:reviews:summaries': h('app', () => getStore().reviewSummaries()),
   'app:weights:get': h('app', () => {
     // merge over defaults so factor renames/additions never yield undefined weights
     const stored = getStore().getSetting<Record<string, number>>('rankingWeights', {

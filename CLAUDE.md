@@ -1,7 +1,8 @@
-# Wowchecker — Claude context
+# Deplete (deplete.info, formerly Wowchecker) — Claude context
 
-OP.GG-style WoW Mythic+ scouting desktop app. Electron 43 + React 19 + TS + Tailwind v4
-(electron-vite 5, Recharts, TanStack Query, node:sqlite, tesseract.js). Font: Lexend only.
+OP.GG-style WoW Mythic+ scouting app ("Don't get depleted"). Electron 43 + React 19 + TS +
+Tailwind v4 (electron-vite 5, Recharts, TanStack Query, node:sqlite, tesseract.js).
+Font: Lexend only. Companion addon lives in-repo at addon/DepleteLookup.
 
 ## Workflow with the user
 
@@ -46,6 +47,31 @@ OP.GG-style WoW Mythic+ scouting desktop app. Electron 43 + React 19 + TS + Tail
 - Secrets in `.env` (gitignored), main process only.
 
 ## Session log (newest first)
+
+- **2026-07-13 (51)**: ENTIRE 46-task backlog cleared → 0.0.14 (rebrand,
+  downloads, reviews, players overview, landing page, SEO/perf, footer),
+  live-verified in Electron + web + headless. Key facts: (a) rebrand kept
+  DATA — Electron migrates %APPDATA%/wowchecker → deplete/deplete.db, server
+  renames in DATA_DIR; render.yaml service/disk names stay "wowchecker"
+  (Blueprint rename = NEW service + EMPTY disk!), domain moves via dashboard
+  custom domain + CANONICAL_HOST 301 (path+query preserved). (b) FLIP + rise
+  clash: React reorders MOVE DOM nodes and moved nodes RESTART their CSS
+  animations — cards replayed the entrance fade on every reorder (screenshots
+  caught them at opacity 0, looked like a dropped card); FlipCard wrapper owns
+  `rise` and sheds it after animationend. (c) NO Chrome on this machine — use
+  headless EDGE (same flags); scratchpad drive.mjs drives CDP via Node 24's
+  BUILT-IN WebSocket (no ws dep); --virtual-time-budget hangs on live-API
+  pages, use --timeout=ms instead. (d) ../WowcheckerLookup addon was absent
+  here → recreated in-repo (addon/DepleteLookup, untested in-game). (e) Perf:
+  React.lazy split recharts (~900KB) into the TrendsTab chunk; fontsource
+  latin+latin-ext subset imports drop the vietnamese faces; /avatar?u= proxy
+  caches Blizzard renders 7d (allowlisted hosts only). (f) Reviews: comments
+  gained a rating column (guarded ALTER TABLE), shift+click ban = review +
+  blacklist in one action (onPosted callback). 65 tests + typecheck green.
+
+- **2026-07-13 (50)**: Tooling config only — set `permissions.defaultMode:
+  bypassPermissions` in the user-level ~/.claude/settings.json (global, not
+  this repo). No app code changed; no version bump.
 
 - **2026-07-13 (49)**: Sidebar search polish (no version bump — fixes the
   0.0.11 feature): placeholder → "Search…" (full text collided with the key

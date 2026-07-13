@@ -1,21 +1,44 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useIsFetching } from '@tanstack/react-query'
 import { Menu, X } from 'lucide-react'
 import type { CharacterKey } from '@shared/types'
 import { parseLfgExport } from '@shared/lfg'
 import { Sidebar } from './components/Sidebar'
+import { DepleteMark } from './components/Logo'
 import { PlayerHeader } from './components/PlayerHeader'
 import { MythicPlusTab } from './components/tabs/MythicPlusTab'
 import { LogsTab } from './components/tabs/LogsTab'
-import { TrendsTab } from './components/tabs/TrendsTab'
 import { HistoryTab } from './components/tabs/HistoryTab'
 import { StatsTab } from './components/tabs/StatsTab'
 import { CommentsTab } from './components/tabs/CommentsTab'
 import { CompareView } from './components/CompareView'
-import { ImportView } from './components/ImportView'
+import { HomeView } from './components/HomeView'
+import { DownloadsView } from './components/DownloadsView'
+import { PlayersView } from './components/PlayersView'
 import { SearchModal } from './components/SearchModal'
-import { SettingsView } from './components/SettingsView'
-import { ErrorBox } from './components/ui'
+import { ErrorBox, StatRowSkeleton } from './components/ui'
+
+// code-split the heavy corners: Trends carries the whole recharts library and
+// Import/Settings are rarely the first view — none of them belong in the
+// critical bundle a cold profile load pays for
+const TrendsTab = lazy(() =>
+  import('./components/tabs/TrendsTab').then((m) => ({ default: m.TrendsTab }))
+)
+const ImportView = lazy(() =>
+  import('./components/ImportView').then((m) => ({ default: m.ImportView }))
+)
+const SettingsView = lazy(() =>
+  import('./components/SettingsView').then((m) => ({ default: m.SettingsView }))
+)
+
+/** Layout-true fallback while a lazy chunk loads (usually one round trip). */
+function ChunkFallback(): React.JSX.Element {
+  return (
+    <div className="p-5">
+      <StatRowSkeleton count={4} />
+    </div>
+  )
+}
 import { useRecentSearches } from './hooks/queries'
 import { useAnalysis } from './hooks/useAnalysis'
 import { api, isWeb } from './api'
@@ -26,25 +49,11 @@ const TABS = [
   'Trends',
   'History',
   'Statistics',
-  'Comments'
+  'Reviews'
 ] as const
 export type Tab = (typeof TABS)[number]
 
-export type ViewMode = 'player' | 'compare' | 'import' | 'settings'
-
-function Welcome(): React.JSX.Element {
-  return (
-    <div className="flex h-full flex-col items-center justify-center">
-      <div className="font-display text-[42px] font-bold tracking-[0.3em] text-zinc-800 uppercase">
-        Wowchecker
-      </div>
-      <p className="mt-3 max-w-md text-center text-[13px] leading-relaxed text-zinc-600">
-        Search a character to analyze their Mythic+ record, Warcraft Logs parses and long-term
-        trends — or pick someone from your recents.
-      </p>
-    </div>
-  )
-}
+export type ViewMode = 'player' | 'compare' | 'import' | 'settings' | 'downloads' | 'players'
 
 // dev/deep-link convenience: #region/realm-slug/name selects a character
 function parseHash(): CharacterKey | null {
@@ -98,7 +107,7 @@ export default function App(): React.JSX.Element {
   }, [])
 
   // web only: short /realm/name links (region from the stored setting) and
-  // back/forward navigation between pushState'd profile URLs
+  // back/forward navigation between pushState'd profile URLs and home
   useEffect(() => {
     if (!isWeb) return
     if (!parsePathLong() && !window.location.hash) {
@@ -120,6 +129,9 @@ export default function App(): React.JSX.Element {
         setTab('Mythic+')
         setMode('player')
         setCharKey(k)
+      } else if (window.location.pathname === '/') {
+        setMode('player')
+        setCharKey(null) // back to the landing view
       }
     }
     window.addEventListener('popstate', onPop)
@@ -188,15 +200,17 @@ export default function App(): React.JSX.Element {
   }, [fetching, lfgBusy])
 
   // tab title follows where you are — browser tabs + history entries get
-  // real names ("Fazo · Twisting Nether") instead of a static "Wowchecker"
+  // real names ("Fazo · Twisting Nether") instead of a static "Deplete"
   useEffect(() => {
-    const suffix = ' — Wowchecker'
+    const suffix = ' — Deplete'
     if (mode === 'compare') document.title = `Compare${suffix}`
     else if (mode === 'import') document.title = `Import${suffix}`
     else if (mode === 'settings') document.title = `Settings${suffix}`
+    else if (mode === 'downloads') document.title = `Downloads${suffix}`
+    else if (mode === 'players') document.title = `Players${suffix}`
     else if (character.data) document.title = `${character.data.name} · ${character.data.realmName}${suffix}`
     else if (charKey) document.title = `${charKey.name[0].toUpperCase()}${charKey.name.slice(1)}${suffix}`
-    else document.title = 'Wowchecker'
+    else document.title = 'Deplete — WoW Mythic+ Scouting'
   }, [mode, charKey, character.data])
 
   // Ctrl+F / Cmd+F: quick-search modal (replaces the useless browser find)
@@ -226,7 +240,8 @@ export default function App(): React.JSX.Element {
     else setTabBar(null) // nav unmounted (other view) — remeasure fresh next time
   }, [tab, mode, charKey])
 
-  // record successful lookups
+  // record successful lookups; the row updates again with the M+ rating once
+  // rio lands (the landing page's recent list shows it)
   useEffect(() => {
     if (character.data && charKey) {
       addRecent({
@@ -234,11 +249,12 @@ export default function App(): React.JSX.Element {
         displayName: character.data.name,
         realmName: character.data.realmName,
         className: character.data.className,
-        searchedAt: Date.now()
+        searchedAt: Date.now(),
+        score: rio.data?.scoresBySeason[0]?.scores.all ?? null
       })
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [character.data])
+  }, [character.data, rio.data])
 
   const select = (key: CharacterKey, atTab: Tab = 'Mythic+'): void => {
     setTab(atTab)
@@ -249,6 +265,19 @@ export default function App(): React.JSX.Element {
     if (isWeb) {
       history.pushState(null, '', `/${key.region}/${key.realm}/${encodeURIComponent(key.name)}`)
     }
+  }
+
+  // brand click (sidebar logo / mobile top bar) — back to the landing view
+  const goHome = (): void => {
+    setMode('player')
+    setCharKey(null)
+    setNavOpen(false)
+    if (isWeb && window.location.pathname !== '/') history.pushState(null, '', '/')
+  }
+
+  const setModeAndClose = (m: ViewMode): void => {
+    setMode(m)
+    setNavOpen(false)
   }
 
   // Web renders as a framed "page" with breathing room; Electron stays edge-to-edge.
@@ -262,26 +291,33 @@ export default function App(): React.JSX.Element {
     >
       <Sidebar
         onSelect={select}
+        onHome={goHome}
         selected={charKey}
         mode={mode}
-        setMode={(m) => {
-          setMode(m)
-          setNavOpen(false)
-        }}
+        setMode={setModeAndClose}
         open={navOpen}
       />
-      {/* hamburger + backdrop only exist below lg (Electron min-width keeps it ≥1100px) */}
-      <button
-        onClick={() => setNavOpen((o) => !o)}
-        title="Menu"
-        className="absolute top-3 left-3 z-50 hidden h-9 w-9 items-center justify-center rounded-md border border-line-strong bg-ink-800/95 text-[15px] text-zinc-300 shadow-lg max-lg:flex"
-      >
-        {navOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
-      </button>
+      {/* mobile top bar — only exists below lg (Electron min-width keeps it ≥1100px);
+          carries the brand (→ home) instead of a floating hamburger on bare black */}
+      <div className="absolute inset-x-0 top-0 z-30 hidden h-12 items-center gap-2.5 border-b border-line bg-ink-900/95 px-3 backdrop-blur-sm max-lg:flex">
+        <button
+          onClick={() => setNavOpen((o) => !o)}
+          title="Menu"
+          className="flex h-8 w-8 items-center justify-center rounded-md border border-line-strong bg-ink-800 text-zinc-300 transition-colors hover:text-gold-300"
+        >
+          {navOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
+        </button>
+        <button onClick={goHome} title="Deplete — back to the start page" className="flex items-center gap-2">
+          <DepleteMark className="h-6 w-6" />
+          <span className="font-display text-[12px] font-bold tracking-[0.18em] text-zinc-100 uppercase">
+            Deplete<span className="text-gold-400">.info</span>
+          </span>
+        </button>
+      </div>
       {navOpen && (
         <div
           onClick={() => setNavOpen(false)}
-          className="absolute inset-0 z-30 hidden bg-black/50 max-lg:block"
+          className="absolute inset-0 z-[35] hidden bg-black/50 max-lg:block"
         />
       )}
       {searchOpen && (
@@ -306,18 +342,26 @@ export default function App(): React.JSX.Element {
             onOpenProfile={select}
           />
         ) : mode === 'settings' ? (
-          <SettingsView />
+          <Suspense fallback={<ChunkFallback />}>
+            <SettingsView />
+          </Suspense>
+        ) : mode === 'downloads' ? (
+          <DownloadsView />
+        ) : mode === 'players' ? (
+          <PlayersView onOpenProfile={select} />
         ) : mode === 'import' ? (
-          <ImportView
-            onCompare={(keys, pending) => {
-              setCompareKeys(keys)
-              setComparePending(pending)
-              setCompareStacks({}) // OCR imports carry no premade info
-              setMode('compare')
-            }}
-          />
+          <Suspense fallback={<ChunkFallback />}>
+            <ImportView
+              onCompare={(keys, pending) => {
+                setCompareKeys(keys)
+                setComparePending(pending)
+                setCompareStacks({}) // OCR imports carry no premade info
+                setMode('compare')
+              }}
+            />
+          </Suspense>
         ) : !charKey ? (
-          <Welcome />
+          <HomeView onSelect={select} onMode={setModeAndClose} />
         ) : character.isError ? (
           <div className="p-6">
             <ErrorBox error={character.error} />
@@ -338,7 +382,7 @@ export default function App(): React.JSX.Element {
             />
             {/* tabs */}
             <nav
-              className="relative flex gap-1 border-b border-line bg-ink-900 px-6"
+              className="relative flex gap-1 overflow-x-auto border-b border-line bg-ink-900 px-6"
               onMouseLeave={() => setHoverBar(null)}
             >
               {TABS.map((t) => (
@@ -354,7 +398,7 @@ export default function App(): React.JSX.Element {
                       width: e.currentTarget.offsetWidth - 16
                     })
                   }
-                  className={`px-3.5 py-2.5 font-display text-[11px] font-semibold tracking-[0.14em] uppercase transition-colors ${
+                  className={`whitespace-nowrap px-3.5 py-2.5 font-display text-[11px] font-semibold tracking-[0.14em] uppercase transition-colors ${
                     tab === t ? 'text-gold-300' : 'text-zinc-500 hover:text-zinc-300'
                   }`}
                 >
@@ -383,10 +427,14 @@ export default function App(): React.JSX.Element {
             >
               {tab === 'Mythic+' && <MythicPlusTab charKey={charKey} />}
               {tab === 'Warcraft Logs' && <LogsTab charKey={charKey} />}
-              {tab === 'Trends' && <TrendsTab charKey={charKey} />}
+              {tab === 'Trends' && (
+                <Suspense fallback={<StatRowSkeleton count={4} />}>
+                  <TrendsTab charKey={charKey} />
+                </Suspense>
+              )}
               {tab === 'History' && <HistoryTab charKey={charKey} />}
               {tab === 'Statistics' && <StatsTab charKey={charKey} />}
-              {tab === 'Comments' && <CommentsTab charKey={charKey} />}
+              {tab === 'Reviews' && <CommentsTab charKey={charKey} />}
             </div>
           </>
         )}

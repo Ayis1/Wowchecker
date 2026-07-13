@@ -1,6 +1,13 @@
 import { randomUUID } from 'node:crypto'
 import { DatabaseSync } from 'node:sqlite'
-import type { BlacklistedPlayer, FavoritePlayer, PlayerComment, RecentSearch } from '@shared/types'
+import type {
+  BlacklistedPlayer,
+  FavoritePlayer,
+  PlayerComment,
+  RecentSearch,
+  ReviewRating,
+  ReviewSummary
+} from '@shared/types'
 
 /**
  * Local persistence: API response cache with TTL, favorites, recent searches,
@@ -69,6 +76,11 @@ export class Store {
       SELECT 'note-' || id, id, text, updated_at FROM notes WHERE trim(text) != '';
       DELETE FROM notes;
     `)
+    // reviews migration: comments gained an optional verdict (old rows stay NULL)
+    const cols = this.db.prepare('PRAGMA table_info(comments)').all() as { name: string }[]
+    if (!cols.some((c) => c.name === 'rating')) {
+      this.db.exec('ALTER TABLE comments ADD COLUMN rating TEXT')
+    }
   }
 
   /** Mark every cache row of this player as not-servable until refetched. */
@@ -329,25 +341,32 @@ export class Store {
     return rows.map((r) => JSON.parse(r.payload) as BlacklistedPlayer)
   }
 
-  // --- comments ---
+  // --- reviews (nee comments) ---
   getComments(playerId: string): PlayerComment[] {
     const rows = this.db
-      .prepare('SELECT id, player_id, text, created_at FROM comments WHERE player_id = ? ORDER BY created_at DESC')
-      .all(playerId) as { id: string; player_id: string; text: string; created_at: number }[]
-    return rows.map((r) => ({ id: r.id, playerId: r.player_id, text: r.text, createdAt: r.created_at }))
+      .prepare('SELECT id, player_id, text, created_at, rating FROM comments WHERE player_id = ? ORDER BY created_at DESC')
+      .all(playerId) as { id: string; player_id: string; text: string; created_at: number; rating: string | null }[]
+    return rows.map((r) => ({
+      id: r.id,
+      playerId: r.player_id,
+      text: r.text,
+      createdAt: r.created_at,
+      rating: (r.rating === 'positive' || r.rating === 'negative' ? r.rating : null) as ReviewRating
+    }))
   }
 
-  addComment(playerId: string, text: string): PlayerComment | null {
+  addComment(playerId: string, text: string, rating: ReviewRating = null): PlayerComment | null {
     if (!text.trim()) return null
     const comment: PlayerComment = {
       id: randomUUID(),
       playerId,
       text: text.trim(),
-      createdAt: Date.now()
+      createdAt: Date.now(),
+      rating: rating === 'positive' || rating === 'negative' ? rating : null
     }
     this.db
-      .prepare('INSERT INTO comments (id, player_id, text, created_at) VALUES (?, ?, ?, ?)')
-      .run(comment.id, comment.playerId, comment.text, comment.createdAt)
+      .prepare('INSERT INTO comments (id, player_id, text, created_at, rating) VALUES (?, ?, ?, ?, ?)')
+      .run(comment.id, comment.playerId, comment.text, comment.createdAt, comment.rating)
     return comment
   }
 
@@ -355,12 +374,31 @@ export class Store {
     this.db.prepare('DELETE FROM comments WHERE id = ?').run(commentId)
   }
 
-  /** playerIds that have at least one comment — cheap indicator lookup. */
+  /** playerIds that have at least one review — cheap indicator lookup. */
   commentedPlayerIds(): string[] {
     const rows = this.db.prepare('SELECT DISTINCT player_id FROM comments').all() as {
       player_id: string
     }[]
     return rows.map((r) => r.player_id)
+  }
+
+  /** Per-player review aggregates — one row per reviewed player. */
+  reviewSummaries(): ReviewSummary[] {
+    const rows = this.db
+      .prepare(
+        `SELECT player_id, COUNT(*) AS count, MAX(created_at) AS last_at,
+                SUM(CASE WHEN rating = 'positive' THEN 1 ELSE 0 END) AS positive,
+                SUM(CASE WHEN rating = 'negative' THEN 1 ELSE 0 END) AS negative
+         FROM comments GROUP BY player_id`
+      )
+      .all() as { player_id: string; count: number; last_at: number; positive: number; negative: number }[]
+    return rows.map((r) => ({
+      playerId: r.player_id,
+      count: Number(r.count),
+      lastAt: Number(r.last_at),
+      positive: Number(r.positive),
+      negative: Number(r.negative)
+    }))
   }
 
   // --- settings ---

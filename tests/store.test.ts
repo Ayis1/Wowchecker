@@ -142,4 +142,24 @@ describe('Store cache (node:sqlite in-memory)', () => {
     expect(outage).toHaveBeenCalledTimes(1) // it DID retry
     expect(served).toEqual(['good']) // …but never destroyed the good data
   })
+
+  it('reviews: ratings persist, legacy rows read as null, summaries aggregate per player', () => {
+    store.addComment(PLAYER, 'carried the key', 'positive')
+    advance(1000)
+    store.addComment(PLAYER, 'left after one wipe', 'negative')
+    advance(1000)
+    store.addComment(PLAYER, 'plain note') // no verdict
+    store.addComment('eu/kazzak/qldurtms', 'solid tank', 'positive')
+
+    const comments = store.getComments(PLAYER)
+    expect(comments.map((c) => c.rating)).toEqual([null, 'negative', 'positive']) // newest first
+    // an invalid stored value must never leak out as a rating
+    expect(comments.every((c) => [null, 'positive', 'negative'].includes(c.rating))).toBe(true)
+
+    const summaries = store.reviewSummaries()
+    expect(summaries).toHaveLength(2)
+    const iari = summaries.find((s) => s.playerId === PLAYER)!
+    expect(iari).toMatchObject({ count: 3, positive: 1, negative: 1 })
+    expect(iari.lastAt).toBe(now)
+  })
 })

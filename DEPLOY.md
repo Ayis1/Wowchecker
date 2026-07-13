@@ -1,28 +1,38 @@
-# Deploying the web build (free, for showing friends)
+# Deploying deplete.info (the web build)
 
 The web build = the same renderer served over HTTP by `src/server/index.ts`,
 which also proxies all API calls (your WCL/Blizzard keys stay server-side).
 `npm run web` runs it locally on http://127.0.0.1:8787.
 
-## Render (recommended: ~15 min, free, sleeps when idle)
+## Render (current production setup)
 
-1. Create a GitHub repo and push this project (`.env` is gitignored — it
-   never leaves your machine).
+1. Push this repo to GitHub (`.env` is gitignored — it never leaves your
+   machine).
 2. On https://render.com → **New → Blueprint** → pick the repo. Render reads
    `render.yaml` and prompts for the four secrets:
    `WCL_CLIENT_ID`, `WCL_CLIENT_SECRET`, `BLIZZARD_CLIENT_ID`,
    `BLIZZARD_CLIENT_SECRET` (same values as your local `.env`).
 3. Deploy. You get `https://wowchecker-XXXX.onrender.com`.
 
-Free-tier realities:
+### The deplete.info domain
 
-- **Sleeps** after ~15 idle minutes; the next visitor waits ~30–60 s.
-- **Ephemeral disk**: the server-side SQLite (API cache AND comments /
-  favorites / blacklist) resets on every restart or redeploy.
-- **Shared state, no login**: every visitor sees the same comments/blacklist
-  and spends your WCL point budget — share the URL with friends only.
-- OCR import re-downloads its language data (~40 MB) after each wake; the
-  first screenshot import after a sleep is slow.
+- Attach the custom domain in the Render dashboard: service → **Settings →
+  Custom Domains → Add** `deplete.info` (and `www.deplete.info` if wanted),
+  then create the CNAME/A records Render shows at your DNS provider.
+- `render.yaml` sets `CANONICAL_HOST=deplete.info`: once the domain is live,
+  every request that still hits the old `*.onrender.com` URL is
+  301-redirected to deplete.info **with the full path and query string kept**
+  (deep links like `/eu/ravencrest/iari` survive).
+- IMPORTANT: the Blueprint service/disk names stay `wowchecker` — renaming a
+  Blueprint service creates a NEW service with an EMPTY disk and the database
+  (reviews/favorites/blacklist) would silently reset. Branding is app-level.
+
+### Health checks
+
+`render.yaml` sets `healthCheckPath: /healthz`; the endpoint answers
+`{"status":"ok","version":"…"}` without touching any upstream API, so Render
+restarts the service if it wedges and never counts a health probe against
+your WCL points.
 
 ## Quick alternative: tunnel from your PC (no deploy at all)
 
@@ -40,10 +50,12 @@ Configured in `render.yaml` (Starter plan + 1 GB disk at `/var/data` +
 stay in `render.yaml` — dashboard-only disk/env settings can be dropped by a
 Blueprint sync, which silently moves the DB back to the ephemeral filesystem
 (wiped on every deploy/restart). With the disk active, the SQLite DB (cache +
-comments/favorites/blacklist) survives restarts and redeploys; Settings →
+reviews/favorites/blacklist) survives restarts and redeploys; Settings →
 **Reset database** (5-second-countdown confirm) is the manual wipe switch.
+
 Verify after a deploy: Render Shell tab → `ls /var/data` should show
-`wowchecker.db`; `echo $DATA_DIR` should print `/var/data`.
+`deplete.db` (the server auto-renames the old `wowchecker.db` on first boot
+after the rebrand); `echo $DATA_DIR` should print `/var/data`.
 
 ## If it outgrows demos
 

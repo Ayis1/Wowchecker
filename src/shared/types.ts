@@ -306,6 +306,8 @@ export interface RecentSearch extends CharacterKey {
   realmName: string
   className: string | null
   searchedAt: number
+  /** M+ rating at search time (Raider.IO) — shown on the landing page's recent list */
+  score?: number | null
 }
 
 export interface FavoritePlayer extends CharacterKey {
@@ -315,12 +317,25 @@ export interface FavoritePlayer extends CharacterKey {
   addedAt: number
 }
 
-/** One locally stored comment about a player (replaces free-form notes). */
+/** Review verdict — legacy comments carry null (plain note, no judgement). */
+export type ReviewRating = 'positive' | 'negative' | null
+
+/** One locally stored review about a player (replaces free-form notes). */
 export interface PlayerComment {
   id: string
   playerId: string // region/realm/name
   text: string
   createdAt: number
+  rating: ReviewRating
+}
+
+/** Per-player review aggregate — drives the Players overview and indicators. */
+export interface ReviewSummary {
+  playerId: string
+  count: number
+  lastAt: number
+  positive: number
+  negative: number
 }
 
 /** Locally blacklisted player — rendered with a warning treatment everywhere. */

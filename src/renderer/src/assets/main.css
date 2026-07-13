@@ -1,7 +1,14 @@
-@import '@fontsource/lexend/400.css';
-@import '@fontsource/lexend/500.css';
-@import '@fontsource/lexend/600.css';
-@import '@fontsource/lexend/700.css';
+/* latin + latin-ext subsets only: the full imports also shipped vietnamese
+   @font-face blocks (dead weight — Lexend has no Cyrillic either way, those
+   names fall back to the system font). Keeps CSS + copied assets lean. */
+@import '@fontsource/lexend/latin-400.css';
+@import '@fontsource/lexend/latin-500.css';
+@import '@fontsource/lexend/latin-600.css';
+@import '@fontsource/lexend/latin-700.css';
+@import '@fontsource/lexend/latin-ext-400.css';
+@import '@fontsource/lexend/latin-ext-500.css';
+@import '@fontsource/lexend/latin-ext-600.css';
+@import '@fontsource/lexend/latin-ext-700.css';
 @import 'tailwindcss';
 
 @theme {

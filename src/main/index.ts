@@ -1,5 +1,6 @@
 import 'dotenv/config'
 import { app, BrowserWindow, shell } from 'electron'
+import { existsSync, renameSync } from 'fs'
 import { join } from 'path'
 import { initStore } from './cache/db'
 import { setOcrCacheDir } from './ocr/ocr'
@@ -19,7 +20,7 @@ function createWindow(): void {
     show: false,
     autoHideMenuBar: true,
     backgroundColor: '#09090b',
-    title: 'Wowchecker',
+    title: 'Deplete',
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
       sandbox: false
@@ -42,7 +43,17 @@ function createWindow(): void {
 }
 
 app.whenReady().then(() => {
-  initStore(join(app.getPath('userData'), 'wowchecker.db'))
+  // deplete.info rebrand: the package name change moved userData from
+  // %APPDATA%/wowchecker to %APPDATA%/deplete — carry the old DB over so
+  // favorites/blacklist/reviews survive (rename incl. WAL/SHM siblings)
+  const dbFile = join(app.getPath('userData'), 'deplete.db')
+  const legacyDb = join(app.getPath('appData'), 'wowchecker', 'wowchecker.db')
+  if (!existsSync(dbFile) && existsSync(legacyDb)) {
+    for (const suffix of ['', '-wal', '-shm']) {
+      if (existsSync(legacyDb + suffix)) renameSync(legacyDb + suffix, dbFile + suffix)
+    }
+  }
+  initStore(dbFile)
   setOcrCacheDir(app.getPath('userData'))
   registerIpc()
   createWindow()
