@@ -6,6 +6,63 @@ items to **Done** with a date, and note anything learned in CLAUDE.md's session 
 
 ## Backlog
 
+* [ ] Rebrand the application from **wowchecker** to **deplete.info** everywhere (filenames, headers, titles, branding, favicon, metadata, assets, etc.).
+* [ ] Replace all remaining references to the temporary/render domain with **deplete.info**.
+* [ ] Update the addon to use **deplete.info** instead of the temporary Render domain.
+* [ ] Convert `logo.png` to SVG (if appropriate) and use it for the header icon and favicon.
+* [ ] Rename the "Mythic+ Scouting" heading to something that better matches the site's branding and purpose.
+* [ ] Redirect requests to the root domain to **deplete.info** while preserving all URL parameters.
+* [ ] Add a prominent **Downloads** button above the changelog.
+* [ ] Create a dedicated **Downloads** view/page.
+* [ ] Add download buttons for the CurseForge addon and standalone client on the Downloads page.
+* [ ] Make the download buttons disabled/greyed out with a "Coming Soon" indicator/icon until downloads are available.
+* [ ] Smooth the animations when compare cards resolve and change order based on recommendations.
+* [ ] Improve skeleton/loading placeholders so line lengths better resemble the final content.
+* [ ] Add a **Blacklist Overview** view showing everyone currently blacklisted.
+* [ ] Add an option in the overview to display everyone with comments/reviews.
+* [ ] Create a unified overview of all players interacted with through the system.
+* [ ] Rework the comments system into a more review-oriented experience.
+* [ ] Surface reviews/comments from more locations throughout the UI (e.g. Recent).
+* [ ] In Compare, separate players by **Tank**, **Healer**, **DPS**, **Group 1**, **Group 2**, etc. when sorting by role.
+* [ ] Make **Shift + Left Click** on the blacklist icon submit the comment and blacklist the player in one action.
+* [ ] Add a healthcheck endpoint suitable for Render monitoring.
+
+### SEO & Performance
+
+* [ ] Fix the invalid `robots.txt`.
+* [ ] Add a meta description to the site.
+* [ ] Fix the CSP configuration so external fonts load correctly (or self-host the font).
+* [ ] Ensure heading levels follow proper sequential order.
+* [ ] Improve text/background color contrast for accessibility.
+* [ ] Reduce unused CSS.
+* [ ] Minify CSS.
+* [ ] Reduce unused JavaScript.
+* [ ] Minify JavaScript.
+* [ ] Reduce main-thread work.
+* [ ] Optimize the mobile viewport experience.
+* [ ] Reduce critical request chains.
+* [ ] Improve caching strategy for fonts.
+* [ ] Improve caching strategy for avatar assets.
+
+### Mobile/UI
+
+* [ ] Redesign the mobile burger menu so it fits the site's visual style.
+* [ ] Remove the plain black header bar appearance on mobile.
+* [ ] Redesign the front page when nothing is selected.
+* [ ] Make clicking the logo or any header navigation return to the redesigned home view.
+* [ ] Make the header/logo visually communicate that it returns to the home view.
+* [ ] Use `mockup.jpg` as inspiration for the new landing page while adapting it to Deplete.
+* [ ] Populate the right-hand panel with recently searched users from the system cache.
+* [ ] Display Mythic+ rating instead of the mockup's original rating metric.
+
+### New Features
+
+* [ ] Add a rudimentary login UI (non-functional placeholder for now).
+* [ ] Add a clickable Discord icon next to or alongside the changelog that links to `discord.gg` for now.
+* [ ] Evaluate whether a proper website footer should be added.
+* [ ] If adding a footer, design it using `footer.jpg` as inspiration while matching the site's branding.
+
+
 ## In progress
 
 ## Done
