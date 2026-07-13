@@ -115,7 +115,8 @@ export interface RioProfile {
 }
 
 /** Warcraft Logs. */
-export type WclMetric = 'dps' | 'hps' | 'playerscore'
+// 'playerscore' removed: it ranked the KEY, not the player (see roleMetrics)
+export type WclMetric = 'dps' | 'hps'
 
 export interface WclEncounterRanking {
   encounterId: number
@@ -251,33 +252,31 @@ export interface RankingWeights {
   recentActivity: number
   /** inert while ABANDONED_RUNS_ENABLED is off (factor + slider hidden) */
   abandonRate: number
-  wclMedianParse: number
   parseConsistency: number
-  improvementTrend: number
   bestKeyDeaths: number
   bestKeyInterrupts: number
   parseBrackets: number
   specMetric: number
 }
 
-// averageKeyLevel was removed as a factor (user: tells nothing the score doesn't);
-// abandonRate is WIP-disabled via ABANDONED_RUNS_ENABLED (its weight stays stored
-// but the factor, slider and UI are hidden while the flag is off).
-// app:weights:get merges stored weights over these keys only, so removed factors
-// drop out of old installs automatically.
-// Core four (user-defined): score (high keys), bracket mix (≈ best parse
-// quality), consistency at peak, deaths. Everything else is minor.
+// Removed factors: averageKeyLevel (tells nothing the score doesn't),
+// wclMedianParse + improvementTrend (2026-07-13 volatility rework — they
+// dampened the spread and rewarded farming low keys / mere recency).
+// abandonRate is WIP-disabled via ABANDONED_RUNS_ENABLED (its weight stays
+// stored but the factor, slider and UI are hidden while the flag is off).
+// app:weights:get merges stored weights over these keys only, so removed
+// factors drop out of old installs automatically.
+// Weight order (user-defined): Peak Parse Brackets is THE top factor,
+// Parse Consistency second, M+ Score demoted below both — parses over rating.
 export const DEFAULT_WEIGHTS: RankingWeights = {
-  mythicPlusScore: 30,
+  mythicPlusScore: 15,
   highestTimedKey: 5,
   recentActivity: 5,
   abandonRate: 3,
-  wclMedianParse: 5,
-  parseConsistency: 20,
-  improvementTrend: 2,
+  parseConsistency: 25,
   bestKeyDeaths: 15,
   bestKeyInterrupts: 3,
-  parseBrackets: 25,
+  parseBrackets: 30,
   specMetric: 8
 }
 

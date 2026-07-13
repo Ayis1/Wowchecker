@@ -11,8 +11,9 @@ items to **Done** with a date, and note anything learned in CLAUDE.md's session 
 ## Done
 
 - [x] 2026-07-13 — Scouting table: timed/depleted badge column → role-aware
-      throughput of the linked best-parse fight (DPS / HPS for healers /
-      Score for tanks — roleMetrics label + point.amount via fmtAmount);
+      throughput of the linked best-parse fight (DPS / HPS for healers; after
+      the parallel-branch merge tanks are DPS too — roleMetrics label +
+      point.amount via fmtAmount);
       timed-ness stays in the Best Key color + title tooltip. Numeric columns
       in the profile tables (scouting, recent runs, WCL per-dungeon, history)
       are right-aligned; @+N off-level marker moved back to a PREFIX so
@@ -143,6 +144,35 @@ items to **Done** with a date, and note anything learned in CLAUDE.md's session 
       right-side action with the Coming-soon badge; gold edge wash; stacks
       vertically below md.
 
+- [x] 2026-07-13 — (parallel branch, merged in as 0.0.20) Ranking volatility
+      rework, live-verified. Median Parse + Improvement Trend factors REMOVED
+      end to end (FactorSpecs, RankingInputs fields, weight keys — sliders
+      and breakdown rows follow automatically since both derive from
+      FACTORS); the numbers stay visible as display stats (compare rows,
+      summary prose). M+ Score curve now floors at 2000 rating —
+      ((s−2000)/2500)^2.5: 3000 → 10, 3500 → 28, 4000 → 57, 4300 → 81,
+      4500 → 100 — and its default weight drops 30 → 15. New default order:
+      parseBrackets 30 (top) > parseConsistency 25 > deaths/score 15 >
+      specMetric 8 > timed/activity 5 > kicks/abandon 3. Old default set
+      (WITH abandonRate) appended to the legacy auto-upgrade list; verified
+      live: this machine's stored set upgraded itself, Settings shows the new
+      sliders, Andymeow's breakdown reads brackets 28% / consistency 24% /
+      score 14% with no median/trend rows (89/100). 66 tests + typecheck
+      green.
+- [x] 2026-07-13 — (parallel branch, merged in as 0.0.20) **Tank parses
+      fixed** (user report: Brewmaster/Guardian inaccurate). Root cause:
+      roleMetrics sent tanks' M+ timeline through metric=playerscore since
+      the initial commit — that ranks the KEY's score against same-level keys
+      (timing noise), not the player, and never matched the WCL character
+      page (probe on a live Guardian: +18 Algeth'ar dps=86 vs
+      playerscore=20). The page's own JS confirms the M+ zone default metric
+      is points_and_damage — the parse column IS the damage percentile. Tanks
+      now use dps like other damage roles (healers keep hps); 'playerscore'
+      dropped from WclMetric. Verified live on Andymeow-Tarren-Mill: all 8
+      scouting-table parses exactly equal the byBracket dps API values (incl.
+      the @+23 off-level anchor on Seat). Old playerscore cache rows are
+      never requested again (metric is in the key) and expire on their own.
+      tankprobe.tmp.ts kept as the diagnostic.
 - [x] 2026-07-13 — **Rebrand → deplete.info** everywhere: app name "Deplete"
       (package.json, window title, tab titles, welcome/hero, README, DEPLOY),
       sidebar tagline now "Don't get depleted" (replaces "Mythic+ scouting"),

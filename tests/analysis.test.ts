@@ -193,10 +193,7 @@ describe('parseTrend', () => {
 describe('computeRanking', () => {
   const reliability = computeReliability([run(1, 22, 1), run(2, 23, 2), run(3, 21, 0)], NOW)
   it('renormalizes when factors lack data', () => {
-    const r = computeRanking(
-      { mythicPlusScore: 3000, reliability, wclMedianParse: null, parseTrend: null },
-      DEFAULT_WEIGHTS
-    )
+    const r = computeRanking({ mythicPlusScore: 3000, reliability }, DEFAULT_WEIGHTS)
     expect(r.dataCoverage).toBeLessThan(1)
     expect(r.dataCoverage).toBeGreaterThan(0)
     expect(r.score).toBeGreaterThan(0)
@@ -205,38 +202,48 @@ describe('computeRanking', () => {
     for (const f of r.factors) if (f.value == null) expect(f.contribution).toBe(0)
   })
   it('scores 0 coverage when no data at all', () => {
-    const r = computeRanking(
-      { mythicPlusScore: null, reliability: null, wclMedianParse: null, parseTrend: null },
-      DEFAULT_WEIGHTS
-    )
+    const r = computeRanking({ mythicPlusScore: null, reliability: null }, DEFAULT_WEIGHTS)
     expect(r.score).toBe(0)
     expect(r.dataCoverage).toBe(0)
   })
-  it('higher parses produce higher scores, all else equal', () => {
+  it('higher near-peak consistency produces higher scores, all else equal', () => {
     const lo = computeRanking(
-      { mythicPlusScore: 2000, reliability, wclMedianParse: 30, parseTrend: null },
+      { mythicPlusScore: 3000, reliability, peakConsistency: { share: 0.2, count: 10 } },
       DEFAULT_WEIGHTS
     )
     const hi = computeRanking(
-      { mythicPlusScore: 2000, reliability, wclMedianParse: 95, parseTrend: null },
+      { mythicPlusScore: 3000, reliability, peakConsistency: { share: 0.9, count: 10 } },
       DEFAULT_WEIGHTS
     )
     expect(hi.score).toBeGreaterThan(lo.score)
   })
-  it('M+ score uses the fixed top-heavy 0–4500 curve', () => {
+  it('volatility rework: median/trend factors are gone, brackets outweigh everything', () => {
+    const r = computeRanking({ mythicPlusScore: 3000, reliability: null }, DEFAULT_WEIGHTS)
+    const keys = r.factors.map((f) => f.key)
+    expect(keys).not.toContain('wclMedianParse')
+    expect(keys).not.toContain('improvementTrend')
+    // weight order: Peak Parse Brackets first, Parse Consistency second
+    const w = DEFAULT_WEIGHTS as unknown as Record<string, number>
+    const sorted = Object.entries(w).sort((a, b) => b[1] - a[1])
+    expect(sorted[0][0]).toBe('parseBrackets')
+    expect(sorted[1][0]).toBe('parseConsistency')
+    expect(w.mythicPlusScore).toBeLessThan(w.parseConsistency)
+  })
+  it('M+ score uses the top-heavy 2000–4500 curve (2000 and below → 0)', () => {
     const at = (score: number) =>
-      computeRanking(
-        { mythicPlusScore: score, reliability: null, wclMedianParse: null, parseTrend: null },
-        DEFAULT_WEIGHTS
-      ).factors.find((f) => f.key === 'mythicPlusScore')!.value!
+      computeRanking({ mythicPlusScore: score, reliability: null }, DEFAULT_WEIGHTS).factors.find(
+        (f) => f.key === 'mythicPlusScore'
+      )!.value!
     expect(at(4500)).toBe(100)
     expect(at(4800)).toBe(100) // capped
-    expect(at(0)).toBe(0)
-    expect(at(4000)).toBeCloseTo(100 * Math.pow(4000 / 4500, 2.5), 5)
+    expect(at(2000)).toBe(0) // the floor
+    expect(at(1200)).toBe(0) // below the floor stays 0, never negative
+    expect(at(4000)).toBeCloseTo(100 * Math.pow((4000 - 2000) / 2500, 2.5), 5)
     // the whole point: 4.3k must be worth a LOT more than 4.0k
     expect(at(4300) - at(4000)).toBeGreaterThan(10)
-    // and mid ratings sit mid-low, not near the top
-    expect(at(3500)).toBeLessThan(60)
+    // and mid ratings sit LOW — the curve is more volatile than before
+    expect(at(3000)).toBeLessThan(15)
+    expect(at(3500)).toBeLessThan(35)
   })
 
   it('fewer deaths and more interrupts in best keys score higher', () => {
@@ -245,9 +252,6 @@ describe('computeRanking', () => {
         {
           mythicPlusScore: null,
           reliability: null,
-
-          wclMedianParse: null,
-          parseTrend: null,
           bestKeyFights: { fights: 8, avgDeaths, avgInterrupts }
         },
         DEFAULT_WEIGHTS
@@ -262,10 +266,7 @@ describe('computeRanking', () => {
     // no fight data → factors excluded, not zeroed
     const none = withFights(0, 0)
     expect(none.factors.find((f) => f.key === 'bestKeyDeaths')!.value).not.toBeNull()
-    const missing = computeRanking(
-      { mythicPlusScore: null, reliability: null, wclMedianParse: null, parseTrend: null },
-      DEFAULT_WEIGHTS
-    )
+    const missing = computeRanking({ mythicPlusScore: null, reliability: null }, DEFAULT_WEIGHTS)
     expect(missing.factors.find((f) => f.key === 'bestKeyDeaths')!.value).toBeNull()
   })
 
@@ -286,9 +287,6 @@ describe('computeRanking', () => {
         {
           mythicPlusScore: null,
           reliability: null,
-
-          wclMedianParse: null,
-          parseTrend: null,
           bracketProfile: peakBracketProfile(percents.map((p) => pt(p)))
         },
         DEFAULT_WEIGHTS
@@ -339,9 +337,7 @@ describe('computeRanking', () => {
       {
         mythicPlusScore: 2000,
         reliability,
-        abandon: computeAbandonStats([mk(true, 1), mk(false, 2), mk(false, 3), mk(true, 4)]),
-        wclMedianParse: 60,
-        parseTrend: null
+        abandon: computeAbandonStats([mk(true, 1), mk(false, 2), mk(false, 3), mk(true, 4)])
       },
       DEFAULT_WEIGHTS
     )

@@ -50,8 +50,8 @@ Font: Lexend only. Companion addon lives in-repo at addon/DepleteLookup.
 
 - **2026-07-13 (56)**: User feedback round → 0.0.19, live-verified (Electron +
   headless-Chrome mobile). Scouting table: Result badge → role-aware
-  throughput (metrics.label + bestPoint.amount; tanks show "Score" since
-  their M+ metric is playerscore); profile-table numerics right-aligned,
+  throughput (metrics.label + bestPoint.amount; tanks showed "Score" then —
+  after the 53-B merge they're DPS); profile-table numerics right-aligned,
   @+N back to prefix. parseCharacterPaste in shared/lfg.ts: addon URL /
   region-path / Name-Realm paste → direct profile open; full unicode names
   (\p{L}{2,12}, unicode toLowerCase), percent-decoding try/catched, input-
@@ -65,6 +65,28 @@ Font: Lexend only. Companion addon lives in-repo at addon/DepleteLookup.
   left hero "Check M+ performance", PLAYER·CHECKED·RATING recents table w/
   portraits (RecentSearch.avatarUrl, old rows → initial tiles). Glass
   de-glossed. 69 tests + typecheck green.
+- **2026-07-13 (55-B, parallel branch, merged after 56)**: Ranking volatility
+  rework → shipped there as 0.0.16, renumbered 0.0.20 in the merge.
+  Median Parse + Improvement Trend factors deleted (FACTORS/RankingInputs/
+  weight keys — sliders + breakdown auto-follow; median/trend stay as DISPLAY
+  stats in cards and summary prose). M+ Score floors at 2000 —
+  ((s−2000)/2500)^2.5 — and drops to weight 15; parseBrackets 30 is top,
+  consistency 25 second. Old defaults (incl. abandonRate) appended to
+  LEGACY_DEFAULT_WEIGHT_SETS; stored set auto-upgraded. 66 tests green.
+- **2026-07-13 (54-B, parallel branch)**: Backlog triage only — ranking
+  volatility rework task added. No app code changed.
+- **2026-07-13 (53-B, parallel branch)**: Tank parses fixed (user report:
+  Brewmaster/Guardian numbers wrong). roleMetrics had sent tank M+ timelines
+  through metric=playerscore since day one — that ranks the KEY (score vs
+  same-level keys), not the player, and never matched the WCL page. KEY
+  FACTS: the WCL char page's M+ zone defaultmetric is points_and_damage (its
+  parse column = the DAMAGE percentile; tanks parse on dps among same-spec
+  tanks — verified via tankprobe.tmp.ts on a live Guardian: +18 dps=86 vs
+  playerscore=20). Tanks now use dps; 'playerscore' removed from WclMetric.
+  Live-verified 8/8 exact vs byBracket dps API values on Andymeow-Tarren-
+  Mill. NOTE: WCL blocks HTML scraping ("Use the API instead", signed XHR
+  URLs + 403) — ground-truth via the GraphQL API + the page's inline JS
+  config, never the rendered HTML.
 - **2026-07-13 (55)**: All 9 backlog tasks → 0.0.18, live-verified (Electron
   desktop + headless-Chrome mobile web). ROOT CAUSE of the invisible desktop
   logo: duplicated svg gradient id — url(#id) resolves to the FIRST match in
@@ -137,7 +159,8 @@ Font: Lexend only. Companion addon lives in-repo at addon/DepleteLookup.
   the row flashes; StrictMode-safe because Set adds are idempotent).
   TOOLING: `document.execCommand('insertText')` after .focus() DOES drive
   React textareas over CDP (no Input.dispatch needed, unlike the typeahead
-  in session 22). Downloads = full-width rows. 65 tests + typecheck green. — 9 user tasks added to TASKS.md:
+  in session 22). Downloads = full-width rows. 65 tests + typecheck green.
+- **2026-07-13 (50)**: Backlog triage only — 9 user tasks added to TASKS.md:
   new tagline (user hates "Don't get depleted"), desktop frontpage
   reimagining, floating liquid-glass sticky header per testimg.jpg (Arena.gg
   style, large screens), single "What's new" entry, Recently-searched from

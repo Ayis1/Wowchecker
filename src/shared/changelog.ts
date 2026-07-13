@@ -13,6 +13,19 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    // merge of the parallel ranking-rework branch: its entries shipped there
+    // as 0.0.15/0.0.16, which this line had already used — renumbered here
+    version: '0.0.20',
+    date: '2026-07-13',
+    changes: [
+      'Tank parses fixed (Brewmaster, Guardian, all tanks): they were ranked by their key\'s M+ score instead of their damage, so the numbers disagreed with the Warcraft Logs character page. Tanks are now graded on DPS among same-spec tanks at the same key level — exactly what WCL shows.',
+      'Recommendation score reworked to be more decisive: Peak Parse Brackets is now the most important factor and Parse Consistency second — how well you actually play at your peak keys beats everything else.',
+      'M+ rating counts for less and starts at 2000: anything at or below 2000 rating contributes nothing, and the curve above it stays top-heavy.',
+      'The Median Parse and Improvement Trend factors are gone from the score (they rewarded volume and recency, flattening the spread). Both numbers are still shown as stats.',
+      'Default weights update automatically unless you customized them; your own weight tweaks are untouched.'
+    ]
+  },
+  {
     version: '0.0.19',
     date: '2026-07-13',
     changes: [
