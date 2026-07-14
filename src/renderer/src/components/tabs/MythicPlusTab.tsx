@@ -186,7 +186,9 @@ export function MythicPlusTab({ charKey }: { charKey: CharacterKey }): React.JSX
     if (!r.bestPoint) return <span className="text-zinc-600">—</span>
     if (!r.fight)
       return fightStats.isLoading ? (
-        <Skeleton className="h-3.5 w-6" />
+        // ml-auto: the skeleton is a block div (ignores text-right), so push it
+        // to the cell's right edge to match where the loaded number lands
+        <Skeleton className="ml-auto h-3.5 w-6" />
       ) : (
         <span className="text-zinc-600">—</span>
       )
@@ -361,7 +363,22 @@ export function MythicPlusTab({ charKey }: { charKey: CharacterKey }): React.JSX
           <EmptyState title="No runs recorded this season" />
         ) : (
           <div className="overflow-x-auto">
-          <table className="w-full min-w-[560px]">
+          {/* table-fixed + colgroup: auto layout sized columns by header length,
+              which starved the DPS/HPS column (short header, WIDEST values) to
+              ~60px while short-value columns ballooned. Fixed widths give an even,
+              intentional grid — every numeric column has room and consistent
+              gutters. Dungeon (no width) absorbs the remainder. */}
+          <table className="w-full min-w-[940px] table-fixed">
+            <colgroup>
+              <col />
+              <col className="w-[92px]" />
+              <col className="w-[96px]" />
+              <col className="w-[112px]" />
+              <col className="w-[140px]" />
+              <col className="w-[92px]" />
+              <col className="w-[128px]" />
+              <col className="w-[128px]" />
+            </colgroup>
             <thead>
               <tr className="text-left font-display text-[9.5px] font-semibold tracking-[0.16em] text-zinc-600 uppercase">
                 <SortTh label="Dungeon" k="dungeon" sort={scoutSort.sort} onSort={scoutSort.toggle} align="left" />
@@ -382,7 +399,7 @@ export function MythicPlusTab({ charKey }: { charKey: CharacterKey }): React.JSX
                 const { run, stats, offLevel, url } = row
                 return (
                   <LogRow key={run.dungeon} url={url}>
-                    <td className="py-2 text-zinc-300">
+                    <td className="truncate py-2 whitespace-nowrap text-zinc-300">
                       <span className="mr-1 inline-flex w-4 align-middle">{url && <ExternalLink className="h-3 w-3 text-zinc-600" />}</span>
                       {run.dungeon}
                     </td>
@@ -412,7 +429,7 @@ export function MythicPlusTab({ charKey }: { charKey: CharacterKey }): React.JSX
                       {(() => {
                         if (!row.fight)
                           return fightStats.isLoading && row.bestPoint ? (
-                            <Skeleton className="h-3.5 w-8" />
+                            <Skeleton className="ml-auto h-3.5 w-8" />
                           ) : (
                             <span className="text-zinc-600">—</span>
                           )
@@ -454,7 +471,15 @@ export function MythicPlusTab({ charKey }: { charKey: CharacterKey }): React.JSX
           <EmptyState title="No recent runs visible" />
         ) : (
           <div className="overflow-x-auto">
-          <table className="w-full min-w-[560px]">
+          <table className="w-full min-w-[720px] table-fixed">
+            <colgroup>
+              <col />
+              <col className="w-[92px]" />
+              <col className="w-[120px]" />
+              <col className="w-[104px]" />
+              <col className="w-[104px]" />
+              <col className="w-[112px]" />
+            </colgroup>
             <thead>
               <tr className="text-left font-display text-[9.5px] font-semibold tracking-[0.16em] text-zinc-600 uppercase">
                 <SortTh label="Dungeon" k="dungeon" sort={recentSort.sort} onSort={recentSort.toggle} align="left" />
@@ -471,7 +496,7 @@ export function MythicPlusTab({ charKey }: { charKey: CharacterKey }): React.JSX
                 const url = point ? logUrl(point) : null
                 return (
                   <LogRow key={`${run.completedAt}-${i}`} url={url}>
-                    <td className="py-1.5 text-zinc-300">
+                    <td className="truncate py-1.5 whitespace-nowrap text-zinc-300">
                       <span className="mr-1 inline-flex w-4 align-middle">{url && <ExternalLink className="h-3 w-3 text-zinc-600" />}</span>
                       {run.dungeon}
                     </td>

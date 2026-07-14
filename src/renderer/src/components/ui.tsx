@@ -110,9 +110,23 @@ export function SortTh<K extends string>({
   const active = sort?.key === k
   const alignCls = align === 'left' ? 'text-left' : align === 'center' ? 'text-center' : 'text-right'
   const justify = align === 'left' ? 'justify-start' : align === 'center' ? 'justify-center' : 'justify-end'
+  const chevron =
+    active && sort!.dir === 'asc' ? (
+      <ChevronUp className="h-3 w-3 shrink-0 self-center" strokeWidth={2.5} />
+    ) : (
+      <ChevronDown
+        className={`h-3 w-3 shrink-0 self-center ${active ? '' : 'opacity-0'}`}
+        strokeWidth={2.5}
+      />
+    )
   return (
     <th className={`pb-1 ${alignCls} ${className}`}>
-      {/* full-width button + padding: the whole header cell is the sort hitbox */}
+      {/* full-width button + padding: the whole header cell is the sort hitbox.
+          For right-aligned columns the chevron goes BEFORE the label so the
+          label's right edge stays flush with the column edge — matching the
+          right-aligned values below it. (With the chevron trailing, it ate the
+          rightmost slot and shoved every header label 16px left of its numbers,
+          which read as "off-centered".) */}
       <button
         onClick={() => onSort(k)}
         title="Sort by this column"
@@ -120,14 +134,16 @@ export function SortTh<K extends string>({
           active ? 'text-gold-300' : 'hover:text-zinc-400'
         }`}
       >
-        {label}
-        {active && sort!.dir === 'asc' ? (
-          <ChevronUp className="h-3 w-3 shrink-0 self-center" strokeWidth={2.5} />
+        {align === 'right' ? (
+          <>
+            {chevron}
+            {label}
+          </>
         ) : (
-          <ChevronDown
-            className={`h-3 w-3 shrink-0 self-center ${active ? '' : 'opacity-0'}`}
-            strokeWidth={2.5}
-          />
+          <>
+            {label}
+            {chevron}
+          </>
         )}
       </button>
     </th>

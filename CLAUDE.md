@@ -48,6 +48,42 @@ Font: Lexend only. Companion addon lives in-repo at addon/DepleteLookup.
 
 ## Session log (newest first)
 
+- **2026-07-14 (57)**: Merge-conflict cleanup (parallel ranking-rework branch
+  merged in; 4 doc/version files had markers) → renumbered its 0.0.15/0.0.16
+  work as 0.0.20; 70 tests green. THEN scouting-table "off-centered numbers"
+  BUG → 0.0.21. Root cause found by measuring header-label vs value right
+  edges over CDP: every right-aligned value sat exactly 16px right of its
+  header LABEL because SortTh's trailing sort chevron (h-3 w-3 + gap-1 = 16px)
+  took the rightmost slot under justify-end, shoving the label left of the
+  column edge while the value hugged it. FIX in ui.tsx SortTh: for
+  align='right', render the chevron BEFORE the label (label stays flush with
+  the column right edge = aligned with the values). Left/center unchanged.
+  Verified: deltaOffset 16→0 on all 7 numeric columns, live screenshot clean.
+  Measurement gotcha: measure the header TEXT node's rect (TreeWalker+Range),
+  not the w-full button box — the button spans the whole column so it always
+  looks aligned. FOLLOW-UP (same 0.0.21): DPS column still read "off" — auto
+  table-layout sized columns by HEADER length, starving DPS/HPS (3-char
+  header, WIDEST values ~"265.4K") to ~60px while short-value long-header
+  columns ballooned to 150px. Fix: both MythicPlusTab tables → `table-fixed`
+  + `<colgroup>` (Dungeon col unsized = absorbs remainder; numeric cols fixed
+  px). Even, intentional grid; min-w bumped (scouting 940, recent 720) so
+  headers fit at the scroll floor; dungeon cell truncates. Verified live.
+  Also (0.0.21): PlayerHeader class tint given "more gas" — opacity 0.13 →
+  0.24 (user later widened radial to 200%/200%). AND name-row vertical
+  alignment: REMOVED the h1 `translate-y-[2px]` — measuring ink centers over
+  CDP showed the nudge had pushed the name ~2px BELOW its flex-centered realm/
+  icons (realm 142.9 / icons 143.6 / name-ink 145.2). Without it all three
+  land within 0.7px (name 143.2 / realm 142.9 / icons 143.6) so realm+icons
+  sit on the name's optical middle. Lesson: don't translate one flex child to
+  "optically center" it — it desyncs from its siblings; trust items-center
+  (leading-none box-center ≈ ink-center within ~0.5px here). ALSO (0.0.21):
+  the in-cell loading skeletons (deaths/interrupts/spec) were left-aligned in
+  the now text-right cells because Skeleton is a block <div> (ignores
+  text-align) → added `ml-auto` (block + definite width + margin-left:auto =
+  flush right; verified via injected-DOM probe: skeleton right edge == cell
+  right edge). The fightStats skeleton window is ~unnoticeable on cached data
+  (30-day server fight cache) so it can't be caught live — proved it with a
+  synthetic DOM measurement instead.
 - **2026-07-13 (56)**: User feedback round → 0.0.19, live-verified (Electron +
   headless-Chrome mobile). Scouting table: Result badge → role-aware
   throughput (metrics.label + bestPoint.amount; tanks showed "Score" then —

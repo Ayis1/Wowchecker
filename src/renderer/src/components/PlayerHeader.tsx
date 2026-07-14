@@ -172,9 +172,9 @@ export function PlayerHeader({
     >
       {/* class-tinted atmosphere (red when blacklisted) */}
       <div
-        className="pointer-events-none absolute inset-0 rounded-t-lg opacity-[0.13]"
+        className="pointer-events-none absolute inset-0 rounded-t-lg opacity-[0.24]"
         style={{
-          background: `radial-gradient(60% 130% at 18% 0%, ${listed ? '#ef4444' : classColor}, transparent 60%)`
+          background: `radial-gradient(200% 200% at 16% 0%, ${listed ? '#ef4444' : classColor}, transparent 66%)`
         }}
       />
       {/* min-w-0 + flex-1: this group shrinks (name truncates) so the scores
@@ -202,15 +202,18 @@ export function PlayerHeader({
               right — this row NEVER wraps, the name truncates instead, so the
               recommendation and M+ score share the name's line at any width */}
           <div className="flex items-center gap-x-2 max-md:gap-x-1.5">
-            {/* translate: with leading-none the cap glyphs sit ~2px above the
-                box center, so row-centered siblings read as "too low" — nudge
-                the name down so its VISUAL middle is the row's middle */}
+            {/* No translate hack: flex items-center already centers the name
+                box on the row, and its optical (ink) center sits within ~0.5px
+                of that — so the realm, divider and action icons (also
+                row-centered) line up exactly on the name's middle. An earlier
+                +2px nudge pushed the name BELOW its siblings (measured: realm/
+                icons ended up ~2px high), which is what read as off. */}
             {/* min-w floor: without it the shrink-0 siblings can squeeze the
                 name to zero width on phones — a few glyphs always survive */}
             <h1
               onClick={copyName}
               title="Click to copy the character name"
-              className="selectable min-w-14 translate-y-[2px] cursor-pointer truncate font-display text-[26px] font-bold leading-none tracking-wide transition-opacity hover:opacity-85 max-md:text-[20px]"
+              className="selectable min-w-14 cursor-pointer truncate font-display text-[26px] font-bold leading-none tracking-wide transition-opacity hover:opacity-85 max-md:text-[20px]"
               style={{ color: classColor }}
             >
               {character.name}

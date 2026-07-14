@@ -13,6 +13,14 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.0.21',
+    date: '2026-07-14',
+    changes: [
+      'Cleaner profile tables: the scouting and recent-runs tables now use even, intentional column widths (the DPS/HPS column was getting squeezed) and every value — including the little loading placeholders — lines up directly under its column header instead of being nudged right by the sort arrow.',
+      'Profile header polish: the class-colored glow is a bit stronger, and the realm name and action icons now sit exactly on the middle of the character name.'
+    ]
+  },
+  {
     // merge of the parallel ranking-rework branch: its entries shipped there
     // as 0.0.15/0.0.16, which this line had already used — renumbered here
     version: '0.0.20',
