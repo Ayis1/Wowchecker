@@ -83,7 +83,22 @@ Font: Lexend only. Companion addon lives in-repo at addon/DepleteLookup.
   flush right; verified via injected-DOM probe: skeleton right edge == cell
   right edge). The fightStats skeleton window is ~unnoticeable on cached data
   (30-day server fight cache) so it can't be caught live — proved it with a
-  synthetic DOM measurement instead.
+  synthetic DOM measurement instead. ALSO (0.0.21): Compare import "cards fly
+  all over" → the grid re-sorted on EVERY card's score settle. Fix =
+  `useThrottled(meta, 2000)` driving the SCORE sort + crown (bestId/scores off
+  the throttled copy); ROLE bucketing stays LIVE off `meta` (grouped/members),
+  card content always live. TWO BUGS in the first attempt (both fixed): (1) the
+  throttle hook held its timeout id in a REF cleared by a SEPARATE cleanup
+  without nulling the ref → the `timer==null` guard stayed armed forever, so it
+  never emitted and roles+scores froze at the initial empty state (everyone
+  stuck under "Role unknown", scores never sorted). Rewrote it with a LOCAL
+  timer id + the effect's OWN cleanup (deps [value,committed,ms]); fires at
+  lastCommit+ms so commits are always ≥ms apart (trailing throttle).
+  (2) throttling ROLES made grouping lag/stick — roles must bucket immediately
+  (CardReporter already reports role as soon as the character loads). Verified
+  live: grouped paste → Tanks/Healers/DPS correct in <2s; flat order-poll →
+  appears at 0.4s, one sort at 2.0s, then stable. Removal edge: crown can lag
+  ≤2s if you remove the current leader mid-import — acceptable, self-heals.
 - **2026-07-13 (56)**: User feedback round → 0.0.19, live-verified (Electron +
   headless-Chrome mobile). Scouting table: Result badge → role-aware
   throughput (metrics.label + bestPoint.amount; tanks showed "Score" then —

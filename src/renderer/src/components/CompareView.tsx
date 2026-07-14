@@ -688,6 +688,41 @@ function useFlip(containerRef: React.RefObject<HTMLDivElement | null>): void {
   })
 }
 
+/**
+ * Throttles a value so the returned copy changes at most once per `ms` (trailing
+ * throttle: it always reflects the LATEST value at each boundary). Compare cards
+ * settle their SCORES at staggered times as their data resolves; feeding those
+ * straight into the sort reshuffled the grid on every report and cards "flew all
+ * over" during an import. This keeps the sort order calm.
+ *
+ * The timer id is local to the effect and cleared in the effect's own cleanup —
+ * a ref-held timer that a separate cleanup cleared without nulling the ref left
+ * the guard permanently "armed", so it never emitted again (roles/scores froze).
+ */
+function useThrottled<T>(value: T, ms: number): T {
+  const [committed, setCommitted] = useState(value)
+  const latest = useRef(value)
+  const lastCommit = useRef(Date.now())
+  latest.current = value
+  useEffect(() => {
+    if (Object.is(value, committed)) return
+    const elapsed = Date.now() - lastCommit.current
+    if (elapsed >= ms) {
+      lastCommit.current = Date.now()
+      setCommitted(value)
+      return
+    }
+    // fires at lastCommit+ms regardless of how many changes land in between,
+    // so commits are always ≥ ms apart; cleanup clears the pending one
+    const id = setTimeout(() => {
+      lastCommit.current = Date.now()
+      setCommitted(latest.current)
+    }, ms - elapsed)
+    return () => clearTimeout(id)
+  }, [value, committed, ms])
+  return committed
+}
+
 export function CompareView({
   keys,
   setKeys,
@@ -712,6 +747,13 @@ export function CompareView({
   const { recents } = useRecentSearches()
   // score/role reported by the cards — the crown goes to the best settled score
   const [meta, setMeta] = useState<Record<string, CardMeta>>({})
+  // Only the SCORE-driven sort is throttled — that's what thrashed during an
+  // import (scores settle at staggered times, and re-sorting on each threw the
+  // cards around). `layoutMeta` (≤ one update / 2s) drives the sort + crown.
+  // Role bucketing stays LIVE (roles resolve once per card as the character
+  // loads; grouping is meant to work immediately — throttling it left every
+  // card stuck under "unknown"). Card CONTENT is always live.
+  const layoutMeta = useThrottled(meta, 2000)
   // a UI preference, not shared app data → localStorage, not the (shared) DB
   const [byRole, setByRole] = useState(
     () =>
@@ -745,16 +787,16 @@ export function CompareView({
 
   const bestId = useMemo(() => {
     let best: string | null = null
-    for (const [id, m] of Object.entries(meta)) {
+    for (const [id, m] of Object.entries(layoutMeta)) {
       if (m.score == null) continue
-      if (best === null || m.score > (meta[best].score ?? -1)) best = id
+      if (best === null || m.score > (layoutMeta[best].score ?? -1)) best = id
     }
     return best
-  }, [meta])
+  }, [layoutMeta])
 
   const scores = useMemo(
-    () => Object.fromEntries(Object.entries(meta).map(([id, m]) => [id, m.score])),
-    [meta]
+    () => Object.fromEntries(Object.entries(layoutMeta).map(([id, m]) => [id, m.score])),
+    [layoutMeta]
   )
 
   // flat mode is score-sorted too (stacks stay adjacent, ordered by their avg)
@@ -779,6 +821,7 @@ export function CompareView({
         groups.set(ord, list)
         continue
       }
+      // roles are LIVE (immediate grouping) — see the layoutMeta note above
       const role = meta[id]?.role
       by[role && role in by ? role : 'unknown'].push(k)
     }

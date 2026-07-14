@@ -17,7 +17,8 @@ export const CHANGELOG: ChangelogEntry[] = [
     date: '2026-07-14',
     changes: [
       'Cleaner profile tables: the scouting and recent-runs tables now use even, intentional column widths (the DPS/HPS column was getting squeezed) and every value — including the little loading placeholders — lines up directly under its column header instead of being nudged right by the sort arrow.',
-      'Profile header polish: the class-colored glow is a bit stronger, and the realm name and action icons now sit exactly on the middle of the character name.'
+      'Profile header polish: the class-colored glow is a bit stronger, and the realm name and action icons now sit exactly on the middle of the character name.',
+      'Importing a group of applicants no longer sends the compare cards flying — the list now re-sorts at most once every couple of seconds as scores come in, so it settles calmly instead of thrashing.'
     ]
   },
   {
