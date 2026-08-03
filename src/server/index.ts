@@ -193,11 +193,28 @@ async function serveStatic(req: IncomingMessage, res: ServerResponse): Promise<v
   }
 }
 
-mkdirSync(DATA_DIR, { recursive: true })
+// Prefer DATA_DIR (persistent disk), but never let an unwritable path crash
+// the boot — a stale DATA_DIR pointing at a deleted disk (EACCES/ENOENT) falls
+// back to an ephemeral local dir so the site stays up (data won't persist).
+function ensureDataDir(preferred: string): string {
+  try {
+    mkdirSync(preferred, { recursive: true })
+    return preferred
+  } catch (err) {
+    const fallback = resolve('.webdata')
+    console.warn(
+      `DATA_DIR ${preferred} is not writable (${(err as NodeJS.ErrnoException).code}); ` +
+        `falling back to ephemeral ${fallback} — data will NOT persist.`
+    )
+    mkdirSync(fallback, { recursive: true })
+    return fallback
+  }
+}
+const RESOLVED_DATA_DIR = ensureDataDir(DATA_DIR)
 // deplete.info rebrand: carry the existing DB over — the data (comments,
 // favorites, blacklist, cache) must survive the rename
-const DB_FILE = join(DATA_DIR, 'deplete.db')
-const LEGACY_DB = join(DATA_DIR, 'wowchecker.db')
+const DB_FILE = join(RESOLVED_DATA_DIR, 'deplete.db')
+const LEGACY_DB = join(RESOLVED_DATA_DIR, 'wowchecker.db')
 if (!existsSync(DB_FILE) && existsSync(LEGACY_DB)) {
   for (const suffix of ['', '-wal', '-shm']) {
     if (existsSync(LEGACY_DB + suffix)) renameSync(LEGACY_DB + suffix, DB_FILE + suffix)
@@ -205,7 +222,7 @@ if (!existsSync(DB_FILE) && existsSync(LEGACY_DB)) {
   console.log('Migrated wowchecker.db → deplete.db')
 }
 initStore(DB_FILE)
-setOcrCacheDir(DATA_DIR)
+setOcrCacheDir(RESOLVED_DATA_DIR)
 
 // Localhost-only by default: the API has no auth and proxies key-backed
 // upstreams — exposing it to the LAN must be an explicit opt-in (HOST=0.0.0.0).

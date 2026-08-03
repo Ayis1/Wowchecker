@@ -48,6 +48,21 @@ Font: Lexend only. Companion addon lives in-repo at addon/DepleteLookup.
 
 ## Session log (newest first)
 
+- **2026-08-03 (58)**: PROD DEPLOY FIX (user deleted the Render disk → boot
+  crashed `EACCES mkdir '/var/data'`). render.yaml is Blueprint-managed and
+  still declared the `disk:` + `DATA_DIR=/var/data`, so the server tried to
+  create the now-gone mount and exited 1 in a restart loop. Removed the disk
+  block and the DATA_DIR envVar → DATA_DIR now defaults to the ephemeral
+  `.webdata` dir (data does NOT persist across deploys — noted at top of
+  render.yaml + how to re-add a disk). ALSO hardened src/server/index.ts:
+  new ensureDataDir() wraps the mkdir — an unwritable/stale DATA_DIR
+  (EACCES/ENOENT) now warns and falls back to `.webdata` instead of hard-
+  crashing the boot (a dashboard-set DATA_DIR env can't be cleared by
+  render.yaml alone, so the code guard is the real safety net). RESOLVED_DATA_DIR
+  threaded through DB_FILE/LEGACY_DB/setOcrCacheDir. Verified: normal boot →
+  .webdata; DATA_DIR=Z:/nonexistent → warns + falls back + still serves.
+  No version bump (hosting/infra fix, not user-facing — per session-52
+  precedent). Typecheck green. Needs push + redeploy to take effect.
 - **2026-07-14 (57)**: Merge-conflict cleanup (parallel ranking-rework branch
   merged in; 4 doc/version files had markers) → renumbered its 0.0.15/0.0.16
   work as 0.0.20; 70 tests green. THEN scouting-table "off-centered numbers"

@@ -1,8 +1,11 @@
 # Render blueprint: deploys the WEB build (src/server + built renderer).
-# The service is Blueprint managed: THIS FILE is the source of truth — disk +
-# DATA_DIR must live here, or a future sync can silently drop dashboard-only
-# settings and the SQLite DB goes back to the ephemeral filesystem (wiped on
-# every deploy/restart). Settings → "Reset database" is the manual wipe switch.
+# The service is Blueprint managed: THIS FILE is the source of truth.
+#
+# NOTE: the persistent disk is currently REMOVED (user deleted it). With no
+# disk and no DATA_DIR override the server writes its SQLite DB to the local
+# .webdata dir on the EPHEMERAL filesystem — it is wiped on every deploy/
+# restart. To restore persistence, re-add a `disk:` block (mountPath e.g.
+# /var/data) AND a matching DATA_DIR envVar pointing at that mountPath.
 #
 # NOTE on the deplete.info rebrand: the service/disk NAMES stay "wowchecker"
 # on purpose — renaming a Blueprint service provisions a NEW service with an
@@ -18,14 +21,11 @@ services:
     buildCommand: npm ci --include=dev && npm run build
     startCommand: npm run web:serve
     healthCheckPath: /healthz
-    disk:
-      name: wowchecker-data
-      mountPath: /var/data
-      sizeGB: 1
+    # NO disk attached — see the note at the top of this file. Re-add a `disk:`
+    # block + a matching DATA_DIR envVar to restore SQLite persistence.
     envVars:
       # Render injects PORT itself; the server reads it.
-      - key: DATA_DIR
-        value: /var/data # SQLite lives on the persistent disk (see disk above)
+      # DATA_DIR intentionally unset → defaults to the ephemeral .webdata dir.
       - key: CANONICAL_HOST
         value: deplete.info # 301 any other host (old onrender.com URL) → here
       - key: HOST
